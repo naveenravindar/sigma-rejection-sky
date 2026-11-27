@@ -102,7 +102,13 @@ h3 { font-size: 19px; }
 .readout .hl { color: var(--fg); font-weight: 500; }
 .hint { font-size: 12px; color: var(--fg-2); margin-top: 8px; }
 .chart { width: 100%; height: auto; display: block; }
-.excanvas { width: 100%; height: auto; aspect-ratio: 3 / 2; display: block; margin-top: 10px; border-radius: 3px; background: #05070a; }
+.excanvas { width: 100%; height: auto; aspect-ratio: 3 / 2; display: block; border-radius: 3px; background: #1a1b1d; }
+.expanel { margin-top: 18px; }
+.exhead { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; }
+.expair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 12px; }
+@media (max-width: 700px) { .expair { grid-template-columns: minmax(0, 1fr); } }
+.expair figure { margin: 0; min-width: 0; }
+.expair figcaption { font: 600 16px var(--font-display); letter-spacing: .02em; margin-bottom: 6px; }
 .chart text { font-family: var(--font-mono); font-size: 10.5px; fill: var(--fg-2); }
 .chart .ttl { font-family: var(--font-body); font-size: 12px; fill: var(--fg); }
 
@@ -159,7 +165,6 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
   <div class="tabs" id="tabs" role="group" aria-label="Map"></div>
 
   <div class="main">
-   <div class="leftcol">
     <div class="dome-card">
       <div class="dome-head">
         <h3 id="mapTitle"></h3>
@@ -170,11 +175,6 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
       <div class="cbar"><canvas id="cbar" width="560" height="14"></canvas><div class="ticks" id="cticks"></div><div class="cap" id="ccap"></div>
         <div class="special" id="special"></div></div>
     </div>
-    <div class="panel chart-pair">
-      <svg class="chart" id="chartN" viewBox="0 0 440 150" role="img" aria-label="Critical constellation size through the night"></svg>
-      <svg class="chart" id="chartT" viewBox="0 0 440 150" role="img" aria-label="Longest clean sub through the night"></svg>
-    </div>
-   </div>
 
     <div class="side">
       <div class="panel">
@@ -184,18 +184,28 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
       <div class="panel">
         <h3 style="margin-bottom:6px">At the pinned point</h3>
         <dl class="readout" id="readout"></dl>
-        <div class="hint">Hover the dome to read values. Click to pin a point; the charts and example sub follow it.</div>
+        <div class="hint">Hover the dome to read values. Click to pin a point; the charts and example subs follow it.</div>
       </div>
       <div class="panel">
-        <h3 style="margin-bottom:8px">Example sub at the pinned point</h3>
-        <div class="seg" id="exSeg" role="group" aria-label="Sub length">
-          <button type="button" data-x="5" aria-pressed="true">5-min sub</button>
-          <button type="button" data-x="clean" aria-pressed="false">Longest clean sub</button>
-        </div>
-        <canvas id="exCanvas" class="excanvas" width="600" height="400" aria-label="Simulated single sub with satellite trails"></canvas>
-        <div class="hint" id="exCap"></div>
+        <svg class="chart" id="chartN" viewBox="0 0 440 120" role="img" aria-label="Critical constellation size through the night"></svg>
+        <svg class="chart" id="chartT" viewBox="0 0 440 120" role="img" aria-label="Longest clean sub through the night"></svg>
       </div>
     </div>
+  </div>
+
+  <div class="panel expanel">
+    <div class="exhead">
+      <h3>Example sub at the pinned point: today vs 1M data centers</h3>
+      <div class="seg" id="exSeg" role="group" aria-label="Sub length">
+        <button type="button" data-x="5" aria-pressed="true">5-min sub</button>
+        <button type="button" data-x="clean" aria-pressed="false">Longest clean sub at 1M</button>
+      </div>
+    </div>
+    <div class="expair">
+      <figure><figcaption id="exLab0">Today's satellites</figcaption><canvas id="exCanvas0" class="excanvas" width="600" height="400" aria-label="Simulated sub with today's satellite trails"></canvas></figure>
+      <figure><figcaption id="exLab1">1M data centers</figcaption><canvas id="exCanvas1" class="excanvas" width="600" height="400" aria-label="Simulated sub with 1M data-center trails"></canvas></figure>
+    </div>
+    <div class="hint" id="exCap"></div>
   </div>
 
   <section class="method">
@@ -500,7 +510,7 @@ function nightSeries() {
   state.frame = keep; return out;
 }
 function lineChart(svg, series, getY, yTicks, yr, refY, refLabel, title, fmt) {
-  const W = 440, H = 150, L = 62, Rr = 24, T = 24, B = 26, iw = W-L-Rr, ih = H-T-B, n = series.length;
+  const W = 440, H = 120, L = 62, Rr = 24, T = 22, B = 24, iw = W-L-Rr, ih = H-T-B, n = series.length;
   const xs = (i) => L + iw*i/Math.max(1, n-1), ys = (y) => T + ih*(1 - (y-yr[0])/(yr[1]-yr[0]));
   const clampY = (y) => Math.max(yr[0], Math.min(yr[1], y));
   let s = `<text class="ttl" x="${L}" y="13">${title}</text>`;
@@ -565,7 +575,7 @@ function renderSub(canvas, o) {
   const W = o.W, H = o.H; canvas.width = W; canvas.height = H;
   const rng = mulberry32(o.seed), img = new Float32Array(W*H), mask = o.maskW ? new Uint8Array(W*H) : null;
   const areaDeg = W*H*o.scale*o.scale/12960000, nStars = Math.round(o.starDensity*areaDeg*Math.pow(10, 0.33*(o.starMax-12)));
-  // stars: crisp cores; bright ones get a faint halo and a short horizontal bleed, as in real CCD frames
+  // stars: crisp cores; bright ones get a faint halo
   const addG = (x, y, tot, s, rad) => { const s2 = 2*s*s, a = tot/(Math.PI*s2), xi = Math.floor(x), yi = Math.floor(y);
     for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const X = xi+dx, Y = yi+dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; img[Y*W+X] += a*Math.exp(-((X+0.5-x)**2 + (Y+0.5-y)**2)/s2); } };
   const sp = o.psf || 0.55;
@@ -617,7 +627,7 @@ function histFrom(b64, nb, idx) {
 let DIRS = null, dirsLoading = false, exKey = '';
 function renderExample() {
   if (!DIRS) {
-    if (!dirsLoading) { dirsLoading = true; fetch('dirs4n.json').then(r => r.json()).then(j => { DIRS = j; renderExample(); }).catch(() => { $('exCap').textContent = 'The trail directions did not load. Reload the page to try again.'; }); }
+    if (!dirsLoading) { dirsLoading = true; fetch('dirs_v2.json').then(r => r.json()).then(j => { DIRS = j; renderExample(); }).catch(() => { $('exCap').textContent = 'The trail directions did not load. Reload the page to try again.'; }); }
     $('exCap').textContent = 'Loading trail directions…'; return;
   }
   const v = values(state.pin.alt, state.pin.az); if (!v) return;
@@ -625,21 +635,29 @@ function renderExample() {
   const key = [state.night, state.frame, state.algo, state.ex, state.pin.alt.toFixed(1), state.pin.az.toFixed(1)].join('|');
   if (key === exKey) return; exKey = key;
   const ia = Math.max(0, Math.min(DIRS.alt.length-1, Math.round((v.alt - DIRS.alt[0])/(DIRS.alt[1]-DIRS.alt[0]))));
-  const iz = Math.round(v.az/(DIRS.az[1]-DIRS.az[0])) % DIRS.az.length;
-  const hist = histFrom(DIRS.nights[state.night].frames[state.frame].d1, DIRS.nbins, ia*DIRS.az.length + iz);
-  const ratio = Math.pow(10, -0.4*(v.sky - 21.9)), X = airmass(v.alt), expN = v.trails*t/300;
-  // per-pixel trail signal: a mag ~16 star at the zenith in a 5-min sub (11" display pixels); it falls as
-  // 1/range (wider-than-pixel trail: flux per length ~ 1/range) and with extinction, relative to sky noise
-  const rangeF = slantFactor(v.alt), trailAmp = 166*Math.sqrt(300/t)/Math.sqrt(ratio)*rangeF*Math.pow(10, -0.4*0.2*(X-1));
+  const iz = Math.round(v.az/(DIRS.az[1]-DIRS.az[0])) % DIRS.az.length, cell = ia*DIRS.az.length + iz;
+  const fr = DIRS.nights[state.night].frames[state.frame];
+  const hist1 = histFrom(fr.d1, DIRS.nbins, cell), hist0 = histFrom(fr.d0, DIRS.nbins, cell);
+  const q0 = atob(fr.tr0).charCodeAt(cell), [lo0, hi0] = DIRS.tr0_scale;
+  const tr0 = q0 === 255 ? 0 : Math.pow(10, lo0 + (hi0 - lo0)*q0/254);           // today: trails per 5-min sub
+  const ratio = Math.pow(10, -0.4*(v.sky - 21.9)), X = airmass(v.alt), exp1 = v.trails*t/300, exp0 = tr0*t/300;
+  // per-pixel trail signal at 11" display pixels, zenith, 5-min sub: data-center trail ~ a mag 16 star; today's
+  // Starlink ~3 mag fainter and narrower than a pixel (~mag 19). Falls as 1/range and with extinction.
+  const geo = Math.sqrt(300/t)/Math.sqrt(ratio)*slantFactor(v.alt)*Math.pow(10, -0.4*0.2*(X-1));
+  const amp1 = 166*geo, amp0 = 11*geo;
   const starM5 = 19.9 + 1.25*Math.log10(t/300) - 1.25*Math.log10(ratio) - 0.2*(X-1);
-  const res = renderSub($('exCanvas'), { W: 600, H: 400, scale: 1.89*3600/600, nTrails: expN, hist,
-    trailAmp, trailW: 14, maskW: 0, starM5, starMax: 17, starDensity: 30, mWhite: 12.5, mFaint: 18.5, ped: 46, psf: 0.55,
-    seed: Math.round(state.pin.alt*1000 + state.pin.az*7919 + state.frame*104729 + state.night*1299709) });
+  const seed = Math.round(state.pin.alt*1000 + state.pin.az*7919 + state.frame*104729 + state.night*1299709);   // same stars in both
+  const base = { W: 600, H: 400, scale: 1.89*3600/600, maskW: 0, starM5, starMax: 17, starDensity: 30, mWhite: 12.5, mFaint: 20, ped: 46, psf: 0.55, seed };
+  const r0 = renderSub($('exCanvas0'), Object.assign({}, base, { nTrails: exp0, hist: hist0, trailAmp: amp0, trailW: 4 }));
+  const r1 = renderSub($('exCanvas1'), Object.assign({}, base, { nTrails: exp1, hist: hist1, trailAmp: amp1, trailW: 14 }));
+  $('exLab0').textContent = `Today's satellites: ${r0.n} trail${r0.n === 1 ? '' : 's'}`;
+  $('exLab1').textContent = `1M data centers: ${r1.n} trail${r1.n === 1 ? '' : 's'}`;
   let note = '';
-  if (state.ex === 'clean') note = v.tmax === 0 ? ' Rejection fails even at 1 s here; showing a 1 s sub.' : v.tmax >= 300 ? ' 5-min subs already reject cleanly here.' : '';
+  if (state.ex === 'clean') note = v.tmax === 0 ? ' Rejection fails even at 1 s here; showing 1 s subs.' : v.tmax >= 300 ? ' 5-min subs already reject cleanly here.' : '';
   if (v.trails < 0.01) note += ' The satellites are in Earth\'s shadow here.';
-  const mEq = starM5 - 2.5*Math.log10(trailAmp/5);
-  $('exCap').textContent = `${res.n} trails in this ${fmtT(t)} sub (model expects ${expN < 10 ? expN.toFixed(1) : Math.round(expN)}). Each trail is about as bright per pixel as a mag ${mEq.toFixed(1)} star here. 1.89° × 1.26° field, north up, east left. Trail count, directions and brightness come from the model; the star field is illustrative.${note}`;
+  const m1 = starM5 - 2.5*Math.log10(amp1/5), m0 = starM5 - 2.5*Math.log10(amp0/5);
+  const f = (x) => x < 10 ? x.toFixed(1) : Math.round(x);
+  $('exCap').textContent = `Two ${fmtT(t)} subs of the same 1.89° × 1.26° field. The model expects ${f(exp0)} trails today and ${f(exp1)} with 1M data centers. Per pixel, a data-center trail is about as bright as a mag ${m1.toFixed(1)} star and today's Starlink trails about mag ${m0.toFixed(1)}. North up, east left. Trail counts, directions and brightness come from the model; the star field is illustrative.${note}`;
 }
 // typical range to the shells (~700 km) relative to straight up: per-pixel trail signal scales as 1/range
 function slantFactor(alt) { const R = 6371, h = 700, a = alt*Math.PI/180; return h/(Math.sqrt((R+h)*(R+h) - Math.pow(R*Math.cos(a), 2)) - R*Math.sin(a)); }

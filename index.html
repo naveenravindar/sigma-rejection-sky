@@ -305,8 +305,9 @@ const MAPS = {
   trails: { part: 'Part 1', tab: 'Trails per 5-min sub', title: 'Trails per 5-min sub at 1M, reference field', range: [-1, 3.2],
     cap: 'Trails crossing a 1.89° × 1.26° field (102 mm f/7, APS-C) in one 300 s sub.',
     scalar: (v) => v.trails === 0 ? NONE : Math.log10(v.trails),
-    col: (x) => seqHeat((x+1)/4.2),
-    ticks: [[-1,'≤0.1'],[0,'1'],[1,'10'],[Math.log10(30),'30'],[2,'100'],[Math.log10(300),'300'],[3,'1000']], special: [[NONE,'Under 0.01']] },
+    bands: [1, 10, 30, 60, 100, 150, 200, 300, 450, 700, 1000],
+    col: (x) => { const t = Math.pow(10, x), e = MAPS.trails.bands; let k = 0; while (k < e.length && t >= e[k]) k++; return seqHeat(k/e.length); },
+    ticks: [], special: [[NONE,'Under 0.01']] },
   tmax: { part: 'Part 2', tab: 'Longest clean sub at 1M', title: 'Longest sub that still rejects cleanly, 1M satellites', range: [1, Math.log10(1800)],
     cap: 'Red: you must go shorter than 300 s. Blue: 5-min subs are fine. Capped at 30 min.',
     scalar: (v) => v.tmax === 0 ? FAIL : Math.log10(v.tmax),
@@ -409,11 +410,22 @@ function drawDome() {
 }
 function drawCbar() {
   const M = MAPS[state.map], cv = $('cbar'), ctx = cv.getContext('2d'), w = cv.width;
-  for (let x = 0; x < w; x++) {
-    const c = M.col(M.range[0] + (M.range[1]-M.range[0])*x/(w-1));
-    ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x, 0, 1, cv.height);
+  if (M.bands) {
+    // stepped legend: equal-width swatches, labels at the band edges
+    const nb = M.bands.length + 1, gap = 2;
+    ctx.clearRect(0, 0, w, cv.height);
+    for (let k = 0; k < nb; k++) {
+      ctx.fillStyle = `rgb(${seqHeat(k/(nb-1))})`;
+      ctx.fillRect(Math.round(k*w/nb), 0, Math.round(w/nb) - gap, cv.height);
+    }
+    $('cticks').innerHTML = M.bands.map((e, k) => `<span style="left:${(k+1)/nb*100}%">${e >= 1000 ? '1000' : e}</span>`).join('');
+  } else {
+    for (let x = 0; x < w; x++) {
+      const c = M.col(M.range[0] + (M.range[1]-M.range[0])*x/(w-1));
+      ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x, 0, 1, cv.height);
+    }
+    $('cticks').innerHTML = M.ticks.map(([v, l]) => `<span style="left:${(v-M.range[0])/(M.range[1]-M.range[0])*100}%">${l}</span>`).join('');
   }
-  $('cticks').innerHTML = M.ticks.map(([v, l]) => `<span style="left:${(v-M.range[0])/(M.range[1]-M.range[0])*100}%">${l}</span>`).join('');
   $('ccap').textContent = M.cap;
   $('special').innerHTML = M.special.map(([c, l]) => `<span><span class="sw" style="background:${c === FAIL ? 'repeating-linear-gradient(45deg,#dc3c3d 0 3px,#6e1d1f 3px 10px)' : '#2a2f38'}"></span>${l}</span>`).join('') +
     `<span><span class="sw" style="background:var(--accent);border-radius:50%"></span>Sun's azimuth</span>`;

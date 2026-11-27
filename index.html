@@ -579,13 +579,14 @@ function renderSub(canvas, o) {
       for (let Y = 0; Y < H; Y++) { const xc = cx + (Y+0.5-cy)*dx/dy; for (let X = Math.max(0, Math.floor(xc-span)); X <= Math.min(W-1, Math.ceil(xc+span)); X++) put(X, Y); }
     }
   }
-  const ctx = canvas.getContext('2d'), out = ctx.createImageData(W, H), d = out.data, norm = Math.asinh(2000/3);
+  // display: gentle asinh stretch with the sky near black and light background noise (a calm, stretched-sub look)
+  const ctx = canvas.getContext('2d'), out = ctx.createImageData(W, H), d = out.data, soft = 6, norm = Math.asinh(2000/soft);
   let inN = 0, inM = 0;
   for (let p = 0; p < W*H; p++) {
     const X = p % W, Y = (p / W) | 0, k = p*4;
     if (o.inside && !o.inside(X, Y)) { d[k] = 5; d[k+1] = 7; d[k+2] = 10; d[k+3] = 255; continue; }
-    const v = Math.max(0, Math.min(1, Math.asinh(Math.max(0, img[p] + gaussR(rng) + 1.5)/3)/norm));
-    let R = 255*v, G = 255*v, B = Math.min(255, 255*v + 6);
+    const v = Math.max(0, Math.min(1, Math.asinh(Math.max(0, img[p] + 0.35*gaussR(rng) + 0.6)/soft)/norm));
+    let R = 255*v + 4, G = 255*v + 5, B = Math.min(255, 255*v + 9);
     inN++;
     if (mask && mask[p]) { inM++; if (o.showMask) { R = R*0.55 + 235*0.45; G = G*0.55 + 70*0.45; B = B*0.55 + 70*0.45; } }
     d[k] = R; d[k+1] = G; d[k+2] = B; d[k+3] = 255;
@@ -612,7 +613,7 @@ function renderExample() {
   const ratio = Math.pow(10, -0.4*(v.sky - 21.9)), X = airmass(v.alt), expN = v.trails*t/300;
   const res = renderSub($('exCanvas'), { W: 600, H: 400, scale: 1.89*3600/600, nTrails: expN, hist,
     trailAmp: 166*Math.sqrt(300/t)/Math.sqrt(ratio), trailW: 14, maskW: 0,
-    starM5: 19.9 + 1.25*Math.log10(t/300) - 1.25*Math.log10(ratio) - 0.2*(X-1), starMax: 19, starDensity: 30,
+    starM5: 19.9 + 1.25*Math.log10(t/300) - 1.25*Math.log10(ratio) - 0.2*(X-1), starMax: 16.5, starDensity: 30,
     seed: Math.round(state.pin.alt*1000 + state.pin.az*7919 + state.frame*104729 + state.night*1299709) });
   let note = '';
   if (state.ex === 'clean') note = v.tmax === 0 ? ' Rejection fails even at 1 s here; showing a 1 s sub.' : v.tmax >= 300 ? ' 5-min subs already reject cleanly here.' : '';

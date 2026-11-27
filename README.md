@@ -1,11 +1,15 @@
 # Sigma Rejection Breakdown Sky
 
-**[Open the interactive maps](https://naveenravindar.github.io/sigma-rejection-sky/)**
+**[Open the interactive maps](https://naveenravindar.github.io/sigma-rejection-sky/)** · **[Vera Rubin Observatory version](https://naveenravindar.github.io/sigma-rejection-sky/rubin/)**
 
 All-sky maps of when pixel rejection (sigma clipping) stops removing satellite trails, if SpaceX's proposed 1,000,000 orbital data centers are launched. The maps are for a dark site at about 31.5° N, through a November and a June night.
 
 - **Part 1:** the constellation size at which 5-minute subs stop rejecting cleanly, across the sky.
 - **Part 2:** with 1M satellites, the longest sub length that still rejects cleanly, and the depth it costs. Depth is shown for a 102 mm f/7 refractor and as a worst case for any scope.
+
+The **Rubin page** applies the same satellite model at Cerro Pachón (30° S, right at the 30° shells' densest latitude). Rubin finds transients by subtracting a template from single 30-second visits, so trails are masked rather than rejected. The page maps trails per visit, the share of the focal plane masked, and the chance a near-Earth object loses the detections it needs for discovery. A switch compares the 1M constellation with today's satellites.
+
+Both pages show an example image at any point you click: trail count, directions and brightness come from the model, and the star field is illustrative.
 
 ## Method in brief
 

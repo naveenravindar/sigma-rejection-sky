@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="All-sky maps of where sigma rejection breaks under 1M orbital data-center satellite trails, the longest clean sub length, and the depth cost.">
-<style>html,body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style><title>Sigma Rejection Breakdown Sky</title>
+<style>html,body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Sigma Rejection Breakdown Sky</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -85,7 +86,11 @@ h3 { font-size: 19px; }
 .special { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 6px; font-size: 12px; color: var(--fg-2); }
 .sw { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--line); border-radius: 2px; }
 
-.side { display: grid; gap: 14px; min-width: 0; }
+.side, .leftcol { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.chart-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 560px) { .chart-pair { grid-template-columns: minmax(0, 1fr); } }
+.chart-pair .chart text { font-size: 14px; }
+.chart-pair .chart .ttl { font-size: 15px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 460px) { .stats { grid-template-columns: minmax(0, 1fr); } }
@@ -154,6 +159,7 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
   <div class="tabs" id="tabs" role="group" aria-label="Map"></div>
 
   <div class="main">
+   <div class="leftcol">
     <div class="dome-card">
       <div class="dome-head">
         <h3 id="mapTitle"></h3>
@@ -164,6 +170,11 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
       <div class="cbar"><canvas id="cbar" width="560" height="14"></canvas><div class="ticks" id="cticks"></div><div class="cap" id="ccap"></div>
         <div class="special" id="special"></div></div>
     </div>
+    <div class="panel chart-pair">
+      <svg class="chart" id="chartN" viewBox="0 0 440 150" role="img" aria-label="Critical constellation size through the night"></svg>
+      <svg class="chart" id="chartT" viewBox="0 0 440 150" role="img" aria-label="Longest clean sub through the night"></svg>
+    </div>
+   </div>
 
     <div class="side">
       <div class="panel">
@@ -183,10 +194,6 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
         </div>
         <canvas id="exCanvas" class="excanvas" width="600" height="400" aria-label="Simulated single sub with satellite trails"></canvas>
         <div class="hint" id="exCap"></div>
-      </div>
-      <div class="panel">
-        <svg class="chart" id="chartN" viewBox="0 0 440 150" role="img" aria-label="Critical constellation size through the night"></svg>
-        <svg class="chart" id="chartT" viewBox="0 0 440 150" role="img" aria-label="Longest clean sub through the night"></svg>
       </div>
     </div>
   </div>
@@ -487,7 +494,7 @@ function nightSeries() {
   state.frame = keep; return out;
 }
 function lineChart(svg, series, getY, yTicks, yr, refY, refLabel, title, fmt) {
-  const W = 440, H = 150, L = 46, Rr = 10, T = 22, B = 24, iw = W-L-Rr, ih = H-T-B, n = series.length;
+  const W = 440, H = 150, L = 62, Rr = 10, T = 24, B = 26, iw = W-L-Rr, ih = H-T-B, n = series.length;
   const xs = (i) => L + iw*i/Math.max(1, n-1), ys = (y) => T + ih*(1 - (y-yr[0])/(yr[1]-yr[0]));
   const clampY = (y) => Math.max(yr[0], Math.min(yr[1], y));
   let s = `<text class="ttl" x="${L}" y="13">${title}</text>`;
@@ -552,13 +559,18 @@ function renderSub(canvas, o) {
   const W = o.W, H = o.H; canvas.width = W; canvas.height = H;
   const rng = mulberry32(o.seed), img = new Float32Array(W*H), mask = o.maskW ? new Uint8Array(W*H) : null;
   const areaDeg = W*H*o.scale*o.scale/12960000, nStars = Math.round(o.starDensity*areaDeg*Math.pow(10, 0.33*(o.starMax-12)));
-  const sp = 0.7, sp2 = 2*sp*sp;
+  // stars: crisp cores; bright ones get a faint halo and a short horizontal bleed, as in real CCD frames
+  const addG = (x, y, tot, s, rad) => { const s2 = 2*s*s, a = tot/(Math.PI*s2), xi = Math.floor(x), yi = Math.floor(y);
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const X = xi+dx, Y = yi+dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; img[Y*W+X] += a*Math.exp(-((X+0.5-x)**2 + (Y+0.5-y)**2)/s2); } };
+  const sp = o.psf || 0.55;
   for (let i = 0; i < nStars; i++) {
-    const m = o.starMax + Math.log10(rng())/0.33, amp = 5*Math.pow(10, -0.4*(m - o.starM5))/(Math.PI*sp2);
-    const x = rng()*W, y = rng()*H, xi = Math.floor(x), yi = Math.floor(y);
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-      const X = xi+dx, Y = yi+dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
-      img[Y*W+X] += amp*Math.exp(-((X+0.5-x)**2 + (Y+0.5-y)**2)/sp2);
+    const m = o.starMax + Math.log10(rng())/0.33, tot = 5*Math.pow(10, -0.4*(m - o.starM5));
+    const x = rng()*W, y = rng()*H;
+    addG(x, y, tot, sp, 2);
+    if (m < o.mWhite) addG(x, y, tot*0.04, 2.2, 7);
+    if (m < o.mWhite - 2) {
+      const len = Math.min(60, Math.round(5*Math.pow(10, -0.2*(m - o.mWhite + 2)))), yi = Math.floor(y), xi = Math.floor(x);
+      if (yi >= 0 && yi < H) for (let k = -len; k <= len; k++) { const X = xi + k; if (X >= 0 && X < W) img[yi*W+X] += tot*0.01*(1 - Math.abs(k)/(len+1)); }
     }
   }
   const n = poissonR(rng, o.nTrails), sw = Math.max(0.55, o.trailW/2.355/o.scale), hm = (o.maskW || 0)/2/o.scale;
@@ -579,14 +591,17 @@ function renderSub(canvas, o) {
       for (let Y = 0; Y < H; Y++) { const xc = cx + (Y+0.5-cy)*dx/dy; for (let X = Math.max(0, Math.floor(xc-span)); X <= Math.min(W-1, Math.ceil(xc+span)); X++) put(X, Y); }
     }
   }
-  // display: gentle asinh stretch with the sky near black and light background noise (a calm, stretched-sub look)
-  const ctx = canvas.getContext('2d'), out = ctx.createImageData(W, H), d = out.data, soft = 6, norm = Math.asinh(2000/soft);
+  // display: magnitude stretch like a stretched sub. Each pixel maps by the star magnitude that would give the
+  // same signal: mFaint -> sky gray (ped), mWhite -> white. Fine grain on a clean gray sky.
+  const ctx = canvas.getContext('2d'), out = ctx.createImageData(W, H), d = out.data, ped = o.ped || 40, span = o.mFaint - o.mWhite;
   let inN = 0, inM = 0;
   for (let p = 0; p < W*H; p++) {
     const X = p % W, Y = (p / W) | 0, k = p*4;
-    if (o.inside && !o.inside(X, Y)) { d[k] = 5; d[k+1] = 7; d[k+2] = 10; d[k+3] = 255; continue; }
-    const v = Math.max(0, Math.min(1, Math.asinh(Math.max(0, img[p] + 0.35*gaussR(rng) + 0.6)/soft)/norm));
-    let R = 255*v + 4, G = 255*v + 5, B = Math.min(255, 255*v + 9);
+    if (o.inside && !o.inside(X, Y)) { d[k] = 26; d[k+1] = 27; d[k+2] = 29; d[k+3] = 255; continue; }
+    let b = 0; const x = img[p];
+    if (x > 0) { const mEq = o.starM5 - 2.5*Math.log10(x/5); b = Math.pow(Math.max(0, Math.min(1, (o.mFaint - mEq)/span)), 0.8); }
+    const g = ped + (255 - ped)*b + 2.2*gaussR(rng);
+    let R = g, G = g, B = Math.min(255, g + 2);
     inN++;
     if (mask && mask[p]) { inM++; if (o.showMask) { R = R*0.55 + 235*0.45; G = G*0.55 + 70*0.45; B = B*0.55 + 70*0.45; } }
     d[k] = R; d[k+1] = G; d[k+2] = B; d[k+3] = 255;
@@ -611,15 +626,21 @@ function renderExample() {
   const iz = Math.round(v.az/(DIRS.az[1]-DIRS.az[0])) % DIRS.az.length;
   const hist = histFrom(DIRS.nights[state.night].frames[state.frame].d1, DIRS.nbins, ia*DIRS.az.length + iz);
   const ratio = Math.pow(10, -0.4*(v.sky - 21.9)), X = airmass(v.alt), expN = v.trails*t/300;
+  // per-pixel trail signal: a mag ~16 star at the zenith in a 5-min sub (11" display pixels); it falls as
+  // 1/range (wider-than-pixel trail: flux per length ~ 1/range) and with extinction, relative to sky noise
+  const rangeF = slantFactor(v.alt), trailAmp = 166*Math.sqrt(300/t)/Math.sqrt(ratio)*rangeF*Math.pow(10, -0.4*0.2*(X-1));
+  const starM5 = 19.9 + 1.25*Math.log10(t/300) - 1.25*Math.log10(ratio) - 0.2*(X-1);
   const res = renderSub($('exCanvas'), { W: 600, H: 400, scale: 1.89*3600/600, nTrails: expN, hist,
-    trailAmp: 166*Math.sqrt(300/t)/Math.sqrt(ratio), trailW: 14, maskW: 0,
-    starM5: 19.9 + 1.25*Math.log10(t/300) - 1.25*Math.log10(ratio) - 0.2*(X-1), starMax: 16.5, starDensity: 30,
+    trailAmp, trailW: 14, maskW: 0, starM5, starMax: 17, starDensity: 30, mWhite: 12.5, mFaint: 18.5, ped: 46, psf: 0.55,
     seed: Math.round(state.pin.alt*1000 + state.pin.az*7919 + state.frame*104729 + state.night*1299709) });
   let note = '';
   if (state.ex === 'clean') note = v.tmax === 0 ? ' Rejection fails even at 1 s here; showing a 1 s sub.' : v.tmax >= 300 ? ' 5-min subs already reject cleanly here.' : '';
   if (v.trails < 0.01) note += ' The satellites are in Earth\'s shadow here.';
-  $('exCap').textContent = `${res.n} trails in this ${fmtT(t)} sub (model expects ${expN < 10 ? expN.toFixed(1) : Math.round(expN)}). 1.89° × 1.26° field, north up, east left. Trail count, directions and brightness come from the model; the star field is illustrative.${note}`;
+  const mEq = starM5 - 2.5*Math.log10(trailAmp/5);
+  $('exCap').textContent = `${res.n} trails in this ${fmtT(t)} sub (model expects ${expN < 10 ? expN.toFixed(1) : Math.round(expN)}). Each trail is about as bright per pixel as a mag ${mEq.toFixed(1)} star here. 1.89° × 1.26° field, north up, east left. Trail count, directions and brightness come from the model; the star field is illustrative.${note}`;
 }
+// typical range to the shells (~700 km) relative to straight up: per-pixel trail signal scales as 1/range
+function slantFactor(alt) { const R = 6371, h = 700, a = alt*Math.PI/180; return h/(Math.sqrt((R+h)*(R+h) - Math.pow(R*Math.cos(a), 2)) - R*Math.sin(a)); }
 
 // ---------- UI wiring
 function buildUI() {

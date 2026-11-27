@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="All-sky maps of where sigma rejection breaks under 1M orbital data-center satellite trails, the longest clean sub length, and the depth cost.">
+<style>html,body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style><title>Sigma Rejection Breakdown Sky</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: observatory control console — controls rail on top, all-sky dome left, readouts right, method below. Dark-first (night use). */
+:root {
+  color-scheme: dark;
+  --bg: #0c0f14;          /* page plane, blue-black */
+  --surface: #151a22;     /* panels */
+  --surface-2: #1c222c;
+  --line: #2a313d;        /* hairlines */
+  --fg: #e8ebf0;          /* primary ink */
+  --fg-2: #9aa3b2;        /* secondary ink */
+  --accent: #f0a04b;      /* sodium-amber accent for controls */
+  --warn: #eb6263;
+  --good: #53c556;
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  color-scheme: light;
+  --bg: #f3f4f7; --surface: #ffffff; --surface-2: #eceef3; --line: #d5d9e1;
+  --fg: #161a21; --fg-2: #5a6372; --accent: #b4610f; --warn: #c93636; --good: #127a1f;
+} }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f4f7; --surface: #ffffff; --surface-2: #eceef3; --line: #d5d9e1;
+  --fg: #161a21; --fg-2: #5a6372; --accent: #b4610f; --warn: #c93636; --good: #127a1f;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: .01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 4.2vw, 46px); line-height: 1.05; }
+h2 { font-size: 26px; margin-bottom: 10px; }
+h3 { font-size: 19px; }
+.lede { color: var(--fg-2); max-width: 70ch; margin: 10px 0 0; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; margin: 24px 0 18px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.ctl { display: grid; gap: 6px; min-width: 0; }
+.ctl label, .ctl .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-2); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { font: 500 13px var(--font-body); color: var(--fg-2); background: transparent; border: 0; border-right: 1px solid var(--line); padding: 7px 11px; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #111; }
+.seg button:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.timectl { flex: 1 1 320px; }
+.timerow { display: flex; gap: 10px; align-items: center; }
+.timerow input[type=range] { flex: 1; accent-color: var(--accent); min-width: 0; }
+.play { font: 600 13px var(--font-body); background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+.clock { font-family: var(--font-mono); font-size: 20px; min-width: 5.2ch; }
+.sunalt { font-family: var(--font-mono); font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+
+/* map tabs */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.tab { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; color: var(--fg-2); cursor: pointer; font: 500 13px var(--font-body); }
+.tab b { display: block; font: 600 16px var(--font-display); color: var(--fg); letter-spacing: .02em; }
+.tab[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.tab .part { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; color: var(--accent); }
+
+/* main grid */
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 880px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.dome-card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; min-width: 0; }
+.dome-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.dome-head h3 { font-size: 21px; }
+.submode { margin-top: 8px; }
+.dome-box { position: relative; width: 100%; max-width: 620px; margin: 10px auto 0; aspect-ratio: 1; }
+.dome-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.cbar { margin: 12px auto 0; max-width: 560px; }
+.cbar canvas { width: 100%; height: 14px; display: block; border-radius: 2px; }
+.cbar .ticks { position: relative; height: 18px; font-family: var(--font-mono); font-size: 11px; color: var(--fg-2); }
+.cbar .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; top: 2px; }
+.cbar .cap { font-size: 12px; color: var(--fg-2); margin-top: 4px; text-align: center; }
+.special { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 6px; font-size: 12px; color: var(--fg-2); }
+.sw { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--line); border-radius: 2px; }
+
+.side { display: grid; gap: 14px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 460px) { .stats { grid-template-columns: minmax(0, 1fr); } }
+.stat .v { font: 600 28px var(--font-display); line-height: 1.1; }
+.stat .k { font-size: 12px; color: var(--fg-2); }
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 13px; }
+.readout dt { color: var(--fg-2); }
+.readout dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.readout .hl { color: var(--fg); font-weight: 500; }
+.hint { font-size: 12px; color: var(--fg-2); margin-top: 8px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { font-family: var(--font-mono); font-size: 10.5px; fill: var(--fg-2); }
+.chart .ttl { font-family: var(--font-body); font-size: 12px; fill: var(--fg); }
+
+/* method */
+.method { margin-top: 36px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 880px) { .method { grid-template-columns: minmax(0, 1fr); } }
+.method p, .method li { max-width: 68ch; color: var(--fg); }
+.method ul { padding-left: 18px; margin: 6px 0; }
+.method li { margin: 3px 0; }
+.method .panel p:first-of-type { margin-top: 4px; }
+.formula { font-family: var(--font-mono); font-size: 13px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+details.rig summary { cursor: pointer; font-weight: 600; }
+.rigform { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.rigform input { width: 100%; font: 14px var(--font-mono); background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 13px; width: 100%; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); font-weight: 500; }
+.loading { padding: 40px; text-align: center; color: var(--fg-2); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="eyebrow">Rockwood, TX · 1,000,000 orbital data centers · 102 mm reference</div>
+  <h1>When sigma rejection stops working</h1>
+  <p class="lede">Satellite trails arrive at a steady rate per unit of sky. Stacking more subs averages noise down but never lowers the share of each pixel's values that carry a trail. That share depends only on how long each sub is. Past a hit fraction of roughly 10 to 40 percent per pixel, depending on the algorithm and stack size, rejection leaks trails into the stack. These maps show where on the sky that happens through a night. All times are CST; add an hour for June's CDT.</p>
+
+  <div class="controls" id="controls">
+    <div class="ctl">
+      <span class="lbl">Night</span>
+      <div class="seg" id="nightSeg" role="group" aria-label="Night"></div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Rejection</span>
+      <div class="seg" id="algoSeg" role="group" aria-label="Rejection algorithm">
+        <button type="button" data-a="w" aria-pressed="true">Winsorized σ-clip</button>
+        <button type="button" data-a="s" aria-pressed="false">Classic σ-clip</button>
+      </div>
+    </div>
+    <div class="ctl timectl">
+      <label for="tslider">Local time (CST)</label>
+      <div class="timerow">
+        <button class="play" id="play" type="button">Play</button>
+        <input type="range" id="tslider" min="0" max="1" value="0" step="1">
+        <span class="clock" id="clock">--:--</span>
+        <span class="sunalt" id="sunalt"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs" role="group" aria-label="Map"></div>
+
+  <div class="main">
+    <div class="dome-card">
+      <div class="dome-head">
+        <h3 id="mapTitle"></h3>
+        <span class="sunalt" id="mapSub"></span>
+      </div>
+      <div class="seg submode" id="subSeg" role="group" aria-label="Variant" hidden></div>
+      <div class="dome-box"><canvas id="dome" aria-label="All-sky map, north up, east left"></canvas></div>
+      <div class="cbar"><canvas id="cbar" width="560" height="14"></canvas><div class="ticks" id="cticks"></div><div class="cap" id="ccap"></div>
+        <div class="special" id="special"></div></div>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        <h3 style="margin-bottom:10px">This moment, sky above 15°</h3>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-bottom:6px">At the pinned point</h3>
+        <dl class="readout" id="readout"></dl>
+        <div class="hint">Hover the dome to read values. Click to pin a point; the charts below follow it.</div>
+      </div>
+      <div class="panel">
+        <svg class="chart" id="chartN" viewBox="0 0 440 150" role="img" aria-label="Critical constellation size through the night"></svg>
+        <svg class="chart" id="chartT" viewBox="0 0 440 150" role="img" aria-label="Longest clean sub through the night"></svg>
+      </div>
+    </div>
+  </div>
+
+  <section class="method">
+    <div class="panel">
+      <h2>How the threshold is set</h2>
+      <p>Each pixel is a stack of sub values. In each sub, a trail crosses that pixel with probability <i>p</i>. Trails arrive at a rate fixed by the sky, so</p>
+      <div class="formula">p = t_sub × Σ<sub>shells</sub> n_sky · ω · W</div>
+      <p><i>n_sky</i> is the number of lit satellites per steradian along the line of sight, <i>ω</i> their angular speed, and <i>W</i> the width of sky where a trail adds more than one sub-sigma. The data-center panels are resolved, so <i>W</i> is 6 to 28″ wide, not a seeing disk. More subs leave <i>p</i> unchanged. Only the sub length moves it.</p>
+      <p>A per-pixel Monte Carlo then runs each rejection algorithm on stacks with that hit rate. Rejection counts as failed when the trail-induced residual in the final stack has a spread larger than the stack's own noise. Below that, trail cores are removed and only faint edges remain. Above it, cores leak and trails come back.</p>
+      <svg class="chart" id="chartP" viewBox="0 0 520 230" role="img" aria-label="Breakdown hit fraction versus number of subs"></svg>
+      <p class="hint">Breakdown hit fraction p* against stack size, for trails 50× the sub noise. Winsorized clipping (PixInsight's default style) tolerates far more trails than classic sigma clipping in small stacks. Both use σ<sub>high</sub> = 3, σ<sub>low</sub> = 4. The maps assume a 3-hour stack. The test is idealized: perfect normalization and alignment, no gradients. Real stacks break somewhat earlier.</p>
+    </div>
+    <div class="panel">
+      <h2>What the depth map assumes</h2>
+      <ul>
+        <li><b>Satellites:</b> 1,000,000 split equally over the six filed shells (550–1000 km; 30° and sun-synchronous). Sun-synchronous planes hug the day-night line within ±15°. Brightness is the Starlink V2 Mini's mag 7.06 at 800 km, scaled by 19.4× the area. Raw geometric model; calibrating to the M42 trail count would add about 1.6×.</li>
+        <li><b>Sky:</b> Bortle 1, 21.9 mag/arcsec² at the zenith, brightening toward the horizon from airglow, with 0.20 mag/airmass extinction. Twilight glow is added from solar depression, stronger toward the sun's azimuth. Moon ignored.</li>
+        <li><b>Stack:</b> 3 hours total. Depth is a point source at SNR 5, compared against 300 s subs with no satellites.</li>
+        <li><b>Depth loss</b> comes from two things: extra read noise from more, shorter subs, and the share of data rejected under trails. The rejected share shrinks in proportion to sub length, so the best sub is usually shorter than the longest clean one. The rig's map searches for it.</li>
+        <li><b>Any scope:</b> a camera with no read noise loses nothing, because very short subs make each trail spoil only a sliver of time. A fully read-noise-limited setup loses 1.25·log₁₀(300 s / sub) plus the rejected share; that is the worst-case variant. Every real rig sits between the two, set by how many seconds its sky takes to swamp its read noise. Narrowband filters push that time to minutes, so they sit near the worst case.</li>
+        <li><b>Not counted:</b> file count and processing. Three hours of 30 s subs is 360 frames.</li>
+      </ul>
+      <details class="rig" id="rigDetails">
+        <summary>Reference rig (edit to try your own)</summary>
+        <div class="rigform" id="rigForm"></div>
+        <p class="hint" id="rigDerived"></p>
+      </details>
+      <h3 style="margin-top:18px">Night summary at the pinned point</h3>
+      <div class="tbl"><table id="nightTable"></table></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+let D = null, P = null;
+const state = { night: 0, frame: 0, map: 'ncrit', sub: 'rig', algo: 'w', pin: { alt: 60, az: 180 }, hover: null, playing: false };
+const RIG = { aperture_mm: 102, focal_mm: 714, pix_um: 3.76, rn: 1.4, thru: 0.66, fwhm0: 2.5 };
+const ZP_PH = 3.0e6, K_EXT = 0.20, T_TOTAL = 10800, T_REF = 300;
+
+// ---------- colour ramps (validated reference steps; dark-surface ordering)
+const hex = (h) => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+function ramp(stops) { const c = stops.map(hex); return (t) => { t = Math.min(1, Math.max(0, t)); const x = t*(c.length-1), i = Math.min(c.length-2, Math.floor(x)), f = x-i; return c[i].map((v,k) => Math.round(v + (c[i+1][k]-v)*f)); }; }
+const RED  = ['#6e1d1f','#a8292b','#dc3c3d','#eb6263','#f19a9a','#3a3d44'];      // strong -> neutral
+const BLUE = ['#3a3d44','#1b4f93','#1b64be','#338ced','#84b9f3','#cce3fd'];      // neutral -> strong
+const divRed = ramp(RED), divBlue = ramp(BLUE);
+const seqAmber = ramp(['#1d1a17','#4a2f12','#8a4a10','#d06f1a','#f39a3c','#fbd29a']);
+const seqBlue  = ramp(['#141a24','#0e3d7e','#1757ac','#2370cd','#519ced','#b6d5f8']);
+function diverging(t, mid) { return t < mid ? divRed(t/mid) : divBlue((t-mid)/(1-mid)); }
+
+// ---------- physics helpers (mirror skymap.py)
+function airmass(alt) { const a = Math.max(0.5, Math.min(90, alt)) * Math.PI/180; return 1/(Math.sin(a) + 0.025*Math.exp(-11*Math.sin(a))); }
+function rigDerived(r) { const s = r.pix_um*1e-3/r.focal_mm*206264.8; const area = Math.PI*Math.pow(r.aperture_mm/20, 2); return { s, Z: ZP_PH*area*r.thru }; }
+function mlim(r, sky, alt, t, frej) {
+  const { s, Z } = rigDerived(r), X = airmass(alt);
+  const sig = r.fwhm0*Math.pow(X, 0.6)/2.3548, neff = 4*Math.PI*sig*sig/(s*s);
+  const skye = Z*Math.pow(10, -0.4*sky)*s*s;
+  const Teff = T_TOTAL*(1-frej), Neff = T_TOTAL/t*(1-frej);
+  const B = neff*(skye*Teff + Neff*r.rn*r.rn);
+  const ST = (25 + Math.sqrt(625 + 100*B))/2;
+  return -2.5*Math.log10(ST/Teff/Z) - K_EXT*X;
+}
+
+// ---------- field decoding
+const cache = new Map();
+function field(f, name) {
+  const key = state.night + '|' + state.frame + '|' + name;
+  if (cache.has(key)) return cache.get(key);
+  const bin = atob(D.nights[state.night].frames[state.frame][name]);
+  const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  cache.set(key, a); return a;
+}
+function deq(name, q) { const [lo, hi] = D.scales[name]; return lo + (hi-lo)*q/254; }
+// bilinear sample of a quantised grid in (alt, az); returns raw q (may be fractional) or 255 if any corner special
+function sample(arr, alt, az) {
+  const A = D.grid.alt, Z = D.grid.az, na = A.length, nz = Z.length;
+  const fa = (alt - A[0])/(A[1]-A[0]); if (fa < 0 || fa > na-1) return null;
+  const fz = ((az % 360) + 360) % 360 / (Z[1]-Z[0]);
+  const i = Math.min(na-2, Math.floor(fa)), j = Math.floor(fz) % nz, j2 = (j+1) % nz, u = fa-i, v = fz-Math.floor(fz);
+  const q00 = arr[i*nz+j], q01 = arr[i*nz+j2], q10 = arr[(i+1)*nz+j], q11 = arr[(i+1)*nz+j2];
+  const sp = [q00,q01,q10,q11].filter(q => q === 255).length;
+  if (sp >= 2) return 255;
+  if (sp) { const ok = [q00,q01,q10,q11].filter(q => q !== 255); return ok.reduce((a,b)=>a+b,0)/ok.length; }
+  return (q00*(1-v)+q01*v)*(1-u) + (q10*(1-v)+q11*v)*u;
+}
+
+// ---------- map definitions
+function values(alt, az) {
+  const g = (n) => sample(field(null, n), alt, az), sx = '_' + state.algo;
+  const qn = g('ncrit' + sx), qt = g('tmax' + sx), qtr = g('trails'), qp = g('p5'), qf = g('frej' + sx), qs = g('sky');
+  if (qs === null) return null;
+  const sky = deq('sky', qs), frej5 = deq('frej', qf);
+  const tmax = qt === 255 ? 0 : Math.pow(10, deq('tmax', qt));
+  const ncrit = qn === 255 ? Infinity : Math.pow(10, deq('ncrit', qn));
+  const trails = qtr === 255 ? 0 : Math.pow(10, deq('trails', qtr));
+  const p5 = Math.pow(deq('p5', qp), 2);
+  const t1 = tmax === 0 ? null : Math.min(tmax, T_REF);
+  const m0 = mlim(RIG, sky, alt, T_REF, 0);
+  // best sub length for this rig, up to the longest clean one: the rejected share grows in
+  // proportion to sub length (rate based), the read-noise penalty grows as subs shorten
+  let m1 = null, topt = null, fopt = 0;
+  if (t1 !== null) {
+    for (let k = 0; k <= 40; k++) {
+      const t = Math.pow(t1, k/40), f = frej5*t/t1, m = mlim(RIG, sky, alt, t, f);
+      if (m1 === null || m > m1) { m1 = m; topt = t; fopt = f; }
+    }
+  }
+  return { alt, az, sky, tmax, ncrit, trails, p5, frej: frej5, m0, m1, topt, fopt,
+    dm_rig: m1 === null ? null : Math.max(0, m0 - m1),
+    dm_rn:  t1 === null ? null : 1.25*Math.log10(T_REF/t1) + 1.25*Math.log10(1/(1-frej5)) };
+}
+// Each map: scalar(v) -> number, or 'fail' / 'none' for special cells; col(x) -> rgb for a number.
+const FAIL = 'fail', NONE = 'none';
+const MAPS = {
+  ncrit: { part: 'Part 1', tab: 'Where 5-min subs break', title: 'Constellation size at which 5-min subs break', range: [4, 8],
+    cap: 'Satellites (data-center architecture) at which rejection fails. Red: fails before the planned 1,000,000.',
+    scalar: (v) => v.ncrit === Infinity ? NONE : Math.log10(v.ncrit),
+    col: (x) => diverging((x-4)/4, 0.5),
+    ticks: [[4,'≤10k'],[5,'100k'],[6,'1M'],[7,'10M'],[8,'≥100M']],
+    special: [[NONE,'No lit satellites: never breaks']] },
+  trails: { part: 'Part 1', tab: 'Trails per 5-min sub', title: 'Trails per 5-min sub at 1M, reference field', range: [-2, 3.5],
+    cap: 'Trails crossing a 1.88° × 1.26° field (102 mm f/7, APS-C) in one 300 s sub.',
+    scalar: (v) => v.trails === 0 ? NONE : Math.log10(v.trails),
+    col: (x) => seqAmber((x+2)/5.5),
+    ticks: [[-2,'0.01'],[-1,'0.1'],[0,'1'],[1,'10'],[2,'100'],[3,'1000']], special: [[NONE,'Under 0.01']] },
+  tmax: { part: 'Part 2', tab: 'Longest clean sub at 1M', title: 'Longest sub that still rejects cleanly, 1M satellites', range: [1, Math.log10(1800)],
+    cap: 'Red: you must go shorter than 300 s. Blue: 5-min subs are fine. Capped at 30 min.',
+    scalar: (v) => v.tmax === 0 ? FAIL : Math.log10(v.tmax),
+    col: (x) => { const L = Math.log10(1800); return diverging((x-1)/(L-1), (Math.log10(300)-1)/(L-1)); },
+    ticks: [[1,'≤10 s'],[Math.log10(30),'30 s'],[2,'100 s'],[Math.log10(300),'300 s'],[3,'1000 s']],
+    special: [[FAIL,'Fails even at 1 s subs']] },
+  dm: { part: 'Part 2', tab: 'Depth lost', title: 'Depth lost by shortening subs to stay clean', range: [0, 1],
+    cap: 'Point-source depth lost in a 3 h stack, vs 300 s subs and no satellites. Reference rig uses its best sub length.',
+    scalar: (v) => { const d = v['dm_' + state.sub]; return d === null ? FAIL : d; },
+    col: (x) => seqAmber(x),
+    ticks: [[0,'0'],[0.2,'0.2'],[0.4,'0.4'],[0.6,'0.6'],[0.8,'0.8'],[1,'≥1 mag']],
+    special: [[FAIL,'Rejection fails at any sub length']],
+    subs: [['rig','102 mm reference'],['rn','Any scope, read-noise-limited worst case']] },
+  mlim: { part: 'Part 2', tab: 'Limiting magnitude', title: 'Point-source limit, 3 h, 102 mm f/7', range: [17, 23],
+    cap: 'SNR 5 limiting magnitude (V-equivalent). Twilight, airmass and extinction included.',
+    scalar: (v) => { const m = state.sub === 'none' ? v.m0 : v.m1; return m === null ? FAIL : m; },
+    col: (x) => seqBlue((x-17)/6),
+    ticks: [[17,'17'],[18,'18'],[19,'19'],[20,'20'],[21,'21'],[22,'22'],[23,'23']],
+    special: [[FAIL,'Rejection fails at any sub length']],
+    subs: [['sats','With 1M satellites'],['none','No satellites']] },
+  sky: { part: 'Context', tab: 'Sky brightness', title: 'Sky brightness, Bortle 1 plus twilight', range: [15, 22.5],
+    cap: 'mag/arcsec² (V-equivalent). Darker is better.',
+    scalar: (v) => v.sky, col: (x) => seqBlue((x-15)/7.5),
+    ticks: [[16,'16'],[17,'17'],[18,'18'],[19,'19'],[20,'20'],[21,'21'],[22,'22']], special: [] },
+};
+// all grid-cell values for the current night/frame (recomputed when the rig changes)
+let rigVersion = 0; const gridCache = new Map();
+function gridValues() {
+  const key = state.night + '|' + state.frame + '|' + rigVersion + '|' + state.algo;
+  if (gridCache.has(key)) return gridCache.get(key);
+  const out = [];
+  for (const alt of D.grid.alt) for (const az of D.grid.az) out.push(values(alt, az));
+  if (gridCache.size > 200) gridCache.clear();
+  gridCache.set(key, out); return out;
+}
+// bilinear sample of the displayed scalar; special if 2+ corners special
+function sampleScalar(sc, alt, az) {
+  const A = D.grid.alt, Z = D.grid.az, na = A.length, nz = Z.length;
+  const fa = (alt - A[0])/(A[1]-A[0]); if (fa < 0 || fa > na-1) return null;
+  const fz = ((az % 360) + 360) % 360 / (Z[1]-Z[0]);
+  const i = Math.min(na-2, Math.floor(fa)), j = Math.floor(fz) % nz, j2 = (j+1) % nz, u = fa-i, w = fz-Math.floor(fz);
+  const c = [sc[i*nz+j], sc[i*nz+j2], sc[(i+1)*nz+j], sc[(i+1)*nz+j2]], wt = [(1-u)*(1-w), (1-u)*w, u*(1-w), u*w];
+  let sw = 0, sv = 0, spW = 0, spV = null;
+  for (let k = 0; k < 4; k++) { if (typeof c[k] === 'number') { sw += wt[k]; sv += wt[k]*c[k]; } else { spW += wt[k]; spV = c[k]; } }
+  if (spW > 0.5 || sw === 0) return spV;
+  return sv/sw;
+}
+
+// ---------- dome rendering
+const dome = $('dome'); let DS = 0;
+function sizeDome() {
+  const r = dome.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  DS = Math.max(200, Math.round(r.width*dpr)); dome.width = DS; dome.height = DS;
+}
+function px2altaz(x, y) {
+  const c = DS/2, R = DS/2*0.9, dx = x-c, dy = y-c, r = Math.hypot(dx, dy)/R;
+  if (r > 1) return null;
+  return { alt: 90 - 75*r, az: (Math.atan2(-dx, -dy)*180/Math.PI + 360) % 360 };
+}
+function altaz2px(alt, az) {
+  const c = DS/2, R = DS/2*0.9, r = (90-alt)/75*R, a = az*Math.PI/180;
+  return [c - r*Math.sin(a), c - r*Math.cos(a)];
+}
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function drawDome() {
+  if (!D) return;
+  const ctx = dome.getContext('2d'), img = ctx.createImageData(DS, DS), d = img.data, M = MAPS[state.map];
+  const step = DS > 700 ? 2 : 1;
+  const failC = hex('#6e1d1f'), failC2 = hex('#dc3c3d'), noneC = hex('#2a2f38');
+  const sc = gridValues().map(v => v ? M.scalar(v) : null);
+  const hatch = Math.max(6, Math.round(DS/62));
+  for (let y = 0; y < DS; y += step) for (let x = 0; x < DS; x += step) {
+    const aa = px2altaz(x+0.5, y+0.5); if (!aa) continue;
+    const s = sampleScalar(sc, aa.alt, aa.az); if (s === null) continue;
+    let c;
+    if (s === FAIL) c = ((x + y) % hatch < hatch*0.3) ? failC2 : failC; else if (s === NONE) c = noneC; else c = M.col(s);
+    for (let yy = y; yy < Math.min(DS, y+step); yy++) for (let xx = x; xx < Math.min(DS, x+step); xx++) {
+      const k = (yy*DS + xx)*4; d[k] = c[0]; d[k+1] = c[1]; d[k+2] = c[2]; d[k+3] = 255;
+    }
+  }
+  ctx.clearRect(0, 0, DS, DS); ctx.putImageData(img, 0, 0);
+  // graticule
+  const fg2 = cssVar('--fg-2'), fg = cssVar('--fg'), c0 = DS/2, R = DS/2*0.9, f = DS/620;
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1*f;
+  [30, 60].forEach(a => { ctx.beginPath(); ctx.arc(c0, c0, (90-a)/75*R, 0, 2*Math.PI); ctx.stroke(); });
+  ctx.beginPath(); ctx.arc(c0, c0, R, 0, 2*Math.PI); ctx.strokeStyle = fg2; ctx.stroke();
+  for (let az = 0; az < 360; az += 45) { const [x1,y1] = altaz2px(90, az), [x2,y2] = altaz2px(15, az); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.stroke(); }
+  ctx.fillStyle = fg; ctx.font = `600 ${15*f}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  [['N',0],['E',90],['S',180],['W',270]].forEach(([l, az]) => { const a = az*Math.PI/180, r = R + 16*f; ctx.fillText(l, c0 - r*Math.sin(a), c0 - r*Math.cos(a)); });
+  ctx.font = `${11*f}px "IBM Plex Mono", monospace`; ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  [30, 60].forEach(a => ctx.fillText(a + '°', c0 + 4*f, c0 - (90-a)/75*R + 8*f));
+  // sun direction marker (below horizon): arrow on the rim
+  const fr = D.nights[state.night].frames[state.frame], sa = fr.sun_az*Math.PI/180;
+  ctx.fillStyle = cssVar('--accent'); ctx.beginPath();
+  const rx = c0 - (R+5*f)*Math.sin(sa), ry = c0 - (R+5*f)*Math.cos(sa); ctx.arc(rx, ry, 5*f, 0, 2*Math.PI); ctx.fill();
+  // pin
+  const [px, py] = altaz2px(state.pin.alt, state.pin.az);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2*f; ctx.beginPath(); ctx.arc(px, py, 7*f, 0, 2*Math.PI); ctx.stroke();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1*f; ctx.beginPath(); ctx.arc(px, py, 9*f, 0, 2*Math.PI); ctx.stroke();
+}
+function drawCbar() {
+  const M = MAPS[state.map], cv = $('cbar'), ctx = cv.getContext('2d'), w = cv.width;
+  for (let x = 0; x < w; x++) {
+    const c = M.col(M.range[0] + (M.range[1]-M.range[0])*x/(w-1));
+    ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x, 0, 1, cv.height);
+  }
+  $('cticks').innerHTML = M.ticks.map(([v, l]) => `<span style="left:${(v-M.range[0])/(M.range[1]-M.range[0])*100}%">${l}</span>`).join('');
+  $('ccap').textContent = M.cap;
+  $('special').innerHTML = M.special.map(([c, l]) => `<span><span class="sw" style="background:${c === FAIL ? 'repeating-linear-gradient(45deg,#dc3c3d 0 3px,#6e1d1f 3px 10px)' : '#2a2f38'}"></span>${l}</span>`).join('') +
+    `<span><span class="sw" style="background:var(--accent);border-radius:50%"></span>Sun's azimuth</span>`;
+}
+
+// ---------- readouts
+const fmtN = (n) => n === Infinity ? 'never' : n >= 1e6 ? (n/1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n/1e3) + 'k' : Math.round(n).toString();
+const fmtT = (t) => t === 0 ? '< 1 s' : t >= 1800 ? '≥ 30 min' : t >= 120 ? (t/60).toFixed(t >= 600 ? 0 : 1) + ' min' : Math.round(t) + ' s';
+const fmtM = (m) => m === null ? 'fails' : m.toFixed(2);
+function readout(v, label) {
+  if (!v) { $('readout').innerHTML = ''; return; }
+  const rows = [
+    ['Point', `alt ${v.alt.toFixed(0)}° · az ${v.az.toFixed(0)}°`],
+    ['Sky brightness', v.sky.toFixed(2) + ' mag/″²'],
+    ['Trails per 5-min sub (1M)', v.trails < 0.01 ? '< 0.01' : v.trails.toFixed(v.trails < 10 ? 1 : 0)],
+    ['Pixel hit fraction per 5-min sub', (v.p5*100).toFixed(v.p5 < 0.01 ? 2 : 1) + ' %'],
+    ['5-min subs break at', fmtN(v.ncrit) + (v.ncrit === Infinity ? '' : ' sats'), state.map === 'ncrit'],
+    ['Longest clean sub (1M)', fmtT(v.tmax), state.map === 'tmax'],
+    ['Data rejected at that length', (v.frej*100).toFixed(1) + ' %'],
+    ['Best sub length, 102 mm', v.topt === null ? 'none' : fmtT(v.topt) + ` (${(v.fopt*100).toFixed(0)} % rejected)`],
+    ['Limit, no satellites', v.m0.toFixed(2) + ' mag', state.map === 'mlim'],
+    ['Limit, 1M satellites', fmtM(v.m1) + (v.m1 === null ? '' : ' mag'), state.map === 'mlim'],
+    ['Depth lost, 102 mm', v.dm_rig === null ? 'fails' : v.dm_rig.toFixed(2) + ' mag', state.map === 'dm'],
+    ['Depth lost, any scope', v.dm_rn === null ? 'fails' : `0 – ${v.dm_rn.toFixed(2)} mag`, state.map === 'dm'],
+  ];
+  $('readout').innerHTML = rows.map(([k, val, hl]) => `<dt>${k}</dt><dd class="${hl ? 'hl' : ''}">${val}</dd>`).join('');
+}
+function frameStats() {
+  // solid-angle weighted over the grid
+  let wsum = 0, wBreak = 0, tm = [], dms = [];
+  for (const v of gridValues()) {
+    if (!v) continue; const w = Math.cos(v.alt*Math.PI/180) || 0.02;
+    wsum += w; if (v.ncrit < 1e6) wBreak += w; tm.push([v.tmax, w]); dms.push([v.dm_rig === null ? 99 : v.dm_rig, w]);
+  }
+  const wmed = (arr) => { arr.sort((a,b) => a[0]-b[0]); let acc = 0; for (const [x, w] of arr) { acc += w; if (acc >= wsum/2) return x; } return arr[arr.length-1][0]; };
+  const tmed = wmed(tm), dmed = wmed(dms);
+  $('stats').innerHTML = [
+    [(100*wBreak/wsum).toFixed(0) + '%', 'of the sky breaks 5-min subs before 1M satellites'],
+    [fmtT(tmed), 'median longest clean sub at 1M'],
+    [dmed >= 99 ? 'fails' : dmed.toFixed(2) + ' mag', 'median depth lost, 102 mm'],
+  ].map(([v, k]) => `<div class="stat"><div class="v mono">${v}</div><div class="k">${k}</div></div>`).join('');
+}
+
+// ---------- night charts at the pin
+function nightSeries() {
+  const keep = state.frame, out = [];
+  const fr = D.nights[state.night].frames;
+  for (let i = 0; i < fr.length; i++) { state.frame = i; const v = values(state.pin.alt, state.pin.az); out.push({ time: fr[i].time, sun: fr[i].sun_alt, v }); }
+  state.frame = keep; return out;
+}
+function lineChart(svg, series, getY, yTicks, yr, refY, refLabel, title, fmt) {
+  const W = 440, H = 150, L = 46, Rr = 10, T = 22, B = 24, iw = W-L-Rr, ih = H-T-B, n = series.length;
+  const xs = (i) => L + iw*i/Math.max(1, n-1), ys = (y) => T + ih*(1 - (y-yr[0])/(yr[1]-yr[0]));
+  const clampY = (y) => Math.max(yr[0], Math.min(yr[1], y));
+  let s = `<text class="ttl" x="${L}" y="13">${title}</text>`;
+  yTicks.forEach(([y, l]) => { s += `<line x1="${L}" x2="${W-Rr}" y1="${ys(y)}" y2="${ys(y)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${ys(y)+3.5}" text-anchor="end">${l}</text>`; });
+  s += `<line x1="${L}" x2="${W-Rr}" y1="${ys(refY)}" y2="${ys(refY)}" stroke="var(--fg-2)" stroke-dasharray="4 3" stroke-width="1"/><text x="${W-Rr}" y="${ys(refY)-4}" text-anchor="end">${refLabel}</text>`;
+  const lab = Math.max(1, Math.round(n/6));
+  series.forEach((p, i) => { if (i % lab === 0) s += `<text x="${xs(i)}" y="${H-6}" text-anchor="middle">${p.time}</text>`; });
+  const pts = series.map((p, i) => { const y = getY(p.v); return y === null ? null : [xs(i), ys(clampY(y))]; });
+  let path = '', pen = false; pts.forEach(pt => { if (!pt) { pen = false; return; } path += (pen ? 'L' : 'M') + pt[0].toFixed(1) + ',' + pt[1].toFixed(1); pen = true; });
+  s += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  const cur = pts[state.frame]; if (cur) s += `<circle cx="${cur[0]}" cy="${cur[1]}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+  s += `<line x1="${xs(state.frame)}" x2="${xs(state.frame)}" y1="${T}" y2="${T+ih}" stroke="var(--fg-2)" stroke-opacity=".35"/>`;
+  svg.innerHTML = s;
+}
+function drawCharts() {
+  const S = nightSeries();
+  lineChart($('chartN'), S, (v) => !v ? null : v.ncrit === Infinity ? 8.5 : Math.log10(v.ncrit),
+    [[4,'10k'],[5,'100k'],[6,'1M'],[7,'10M'],[8,'100M']], [3.5, 8.5], 6, 'planned 1M', 'Satellites at which 5-min subs break');
+  lineChart($('chartT'), S, (v) => !v ? null : v.tmax === 0 ? 0 : Math.log10(Math.min(1800, v.tmax)),
+    [[0,'1 s'],[1,'10 s'],[2,'100 s'],[3,'1000 s']], [0, Math.log10(1800)], Math.log10(300), '300 s', 'Longest clean sub at 1M');
+  const rows = S.filter((_, i) => i % 2 === 0);
+  $('nightTable').innerHTML = `<thead><tr><th>Time</th><th>Sun</th><th>Trails / 5 min</th><th>Breaks at</th><th>Longest sub</th><th>Best sub</th><th>Δm 102 mm</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td class="mono">${r.time}</td><td class="mono">${r.sun.toFixed(0)}°</td><td>${r.v ? (r.v.trails < 0.01 ? '<0.01' : r.v.trails.toFixed(r.v.trails < 10 ? 1 : 0)) : ''}</td><td>${r.v ? fmtN(r.v.ncrit) : ''}</td><td>${r.v ? fmtT(r.v.tmax) : ''}</td><td>${r.v && r.v.topt !== null ? fmtT(r.v.topt) : ''}</td><td>${r.v ? fmtM(r.v.dm_rig) : ''}</td></tr>`).join('') + '</tbody>';
+}
+
+// ---------- p* chart
+function drawPstar() {
+  const W = 520, H = 230, L = 50, Rr = 120, T = 16, B = 34, iw = W-L-Rr, ih = H-T-B;
+  const Ns = P.Ns, A = 50, xr = [Math.log10(10), Math.log10(500)], yr = [0, 0.6];
+  const xs = (n) => L + iw*(Math.log10(n)-xr[0])/(xr[1]-xr[0]), ys = (p) => T + ih*(1-(p-yr[0])/(yr[1]-yr[0]));
+  let s = '';
+  [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].forEach(p => s += `<line x1="${L}" x2="${L+iw}" y1="${ys(p)}" y2="${ys(p)}" stroke="var(--line)"/><text x="${L-6}" y="${ys(p)+3.5}" text-anchor="end">${(p*100).toFixed(0)}%</text>`);
+  [12, 24, 48, 96, 192, 400].forEach(n => s += `<text x="${xs(n)}" y="${T+ih+15}" text-anchor="middle">${n}</text>`);
+  s += `<text x="${L+iw/2}" y="${H-3}" text-anchor="middle">subs in the stack</text>`;
+  const series = [['winsorized', '#338ced', 'Winsorized σ-clip'], ['sigma', '#e76624', 'Classic σ-clip']];
+  series.forEach(([alg, col, name]) => {
+    const pts = Ns.map(n => [xs(n), ys(P.table[`${alg}|${A}|${n}`].p)]);
+    s += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2"/>`;
+    pts.forEach((p, i) => s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col}" stroke="var(--surface)" stroke-width="2"><title>${name}, N=${Ns[i]}: p* = ${(P.table[`${alg}|${A}|${Ns[i]}`].p*100).toFixed(1)}%</title></circle>`);
+    const last = pts[pts.length-1]; s += `<text x="${last[0]+8}" y="${last[1]+4}" style="fill:var(--fg)">${name}</text>`;
+  });
+  $('chartP').innerHTML = s;
+}
+
+// ---------- rig form
+function buildRig() {
+  const fields = [['aperture_mm','Aperture (mm)'],['focal_mm','Focal length (mm)'],['pix_um','Pixel (µm)'],['rn','Read noise (e⁻)'],['thru','Throughput × QE'],['fwhm0','FWHM at zenith (″)']];
+  $('rigForm').innerHTML = fields.map(([k, l]) => `<div class="ctl"><label for="rig_${k}">${l}</label><input id="rig_${k}" type="number" step="any" value="${RIG[k]}"></div>`).join('');
+  fields.forEach(([k]) => $('rig_' + k).addEventListener('change', (e) => { const v = parseFloat(e.target.value); if (v > 0) { RIG[k] = v; rigVersion++; rigText(); redraw(); } }));
+  rigText();
+}
+function rigText() {
+  const { s, Z } = rigDerived(RIG); const skye = Z*Math.pow(10, -0.4*21.9)*s*s;
+  $('rigDerived').textContent = `${s.toFixed(2)}″/px · dark-zenith sky ${skye.toFixed(2)} e⁻/px/s · read noise equals sky noise after ${(RIG.rn*RIG.rn/skye).toFixed(0)} s. The longest-clean-sub map was computed for the reference rig; it barely changes with the rig because these trails are resolved and far above the noise.`;
+}
+
+// ---------- UI wiring
+function buildUI() {
+  $('nightSeg').innerHTML = D.nights.map((n, i) => `<button type="button" data-i="${i}" aria-pressed="${i === state.night}">${n.label}</button>`).join('');
+  $('nightSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.night = +b.dataset.i; state.frame = Math.min(state.frame, D.nights[state.night].frames.length-1); cache.clear(); syncNight(); redraw(true); };
+  $('tabs').innerHTML = Object.entries(MAPS).map(([k, m]) => `<button class="tab" type="button" data-k="${k}" aria-pressed="${k === state.map}"><span class="part">${m.part.toUpperCase()}</span><b>${m.tab}</b></button>`).join('');
+  $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.map = b.dataset.k; const M = MAPS[state.map]; if (M.subs && !M.subs.some(s => s[0] === state.sub)) state.sub = M.subs[0][0]; redraw(); };
+  $('algoSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.algo = b.dataset.a;
+    [...$('algoSeg').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.a === state.algo)); redraw(true); };
+  $('subSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.sub = b.dataset.s; redraw(); };
+  $('tslider').oninput = (e) => { state.frame = +e.target.value; redraw(true); };
+  $('play').onclick = () => { state.playing = !state.playing; $('play').textContent = state.playing ? 'Pause' : 'Play'; if (state.playing) tick(); };
+  const pos = (e) => { const r = dome.getBoundingClientRect(); return px2altaz((e.clientX - r.left)/r.width*DS, (e.clientY - r.top)/r.height*DS); };
+  dome.addEventListener('mousemove', (e) => { const aa = pos(e); state.hover = aa; readout(aa ? values(aa.alt, aa.az) : values(state.pin.alt, state.pin.az)); });
+  dome.addEventListener('mouseleave', () => { state.hover = null; readout(values(state.pin.alt, state.pin.az)); });
+  dome.addEventListener('click', (e) => { const aa = pos(e); if (!aa) return; state.pin = { alt: Math.max(15, aa.alt), az: aa.az }; redraw(true); });
+  new ResizeObserver(() => { sizeDome(); drawDome(); }).observe(dome);
+  syncNight();
+}
+function syncNight() {
+  const n = D.nights[state.night]; $('tslider').max = n.frames.length-1; $('tslider').value = state.frame;
+  [...$('nightSeg').children].forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === state.night));
+}
+function tick() {
+  if (!state.playing) return;
+  state.frame = (state.frame + 1) % D.nights[state.night].frames.length; $('tslider').value = state.frame; redraw(true);
+  setTimeout(tick, 650);
+}
+function redraw(timeChanged) {
+  const M = MAPS[state.map], fr = D.nights[state.night].frames[state.frame];
+  $('clock').textContent = fr.time; $('sunalt').textContent = `sun ${fr.sun_alt.toFixed(1)}°` + (fr.sun_alt > -18 ? ' · twilight' : '');
+  $('mapTitle').textContent = M.title; $('mapSub').textContent = `${D.nights[state.night].label} · ${fr.time} CST`;
+  [...$('tabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.map));
+  if (M.subs) { $('subSeg').hidden = false; $('subSeg').innerHTML = M.subs.map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === state.sub}">${l}</button>`).join(''); }
+  else $('subSeg').hidden = true;
+  drawDome(); drawCbar(); frameStats(); drawCharts();
+  readout(state.hover ? values(state.hover.alt, state.hover.az) : values(state.pin.alt, state.pin.az));
+}
+
+Promise.all([fetch('skydata.json').then(r => r.json()), fetch('pstar_table.json').then(r => r.json())]).then(([d, p]) => {
+  D = d; P = p;
+  // open on the frame just after astronomical twilight on the first night
+  const f = D.nights[0].frames.findIndex(x => x.sun_alt <= -18); state.frame = Math.max(0, f);
+  sizeDome(); buildUI(); buildRig(); drawPstar(); redraw(true);
+}).catch((e) => { document.querySelector('.main').innerHTML = `<div class="loading">The map data did not load (${e.message}). Reload the page to try again.</div>`; });
+})();
+</script>
+
+</body>
+</html>

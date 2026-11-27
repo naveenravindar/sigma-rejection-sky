@@ -2,7 +2,7 @@
 
 **[Open the interactive maps](https://naveenravindar.github.io/sigma-rejection-sky/)** · **[Vera Rubin Observatory version](https://naveenravindar.github.io/sigma-rejection-sky/rubin/)**
 
-All-sky maps of when pixel rejection (sigma clipping) stops removing satellite trails, if SpaceX's proposed 1,000,000 orbital data centers are launched. The maps are for a dark site at about 31.5° N, through a November and a June night.
+All-sky maps of when pixel rejection (sigma clipping) stops removing satellite trails, if SpaceX's proposed 1,000,000 orbital data centers are launched. The maps are for a dark site at about 31.5° N, through the nights of the solstices and equinoxes (Dec 21, Mar 20, Jun 21, Sep 22). Dec 21 is the worst case there.
 
 - **Part 1:** the constellation size at which 5-minute subs stop rejecting cleanly, across the sky.
 - **Part 2:** with 1M satellites, the longest sub length that still rejects cleanly, and the depth it costs. Depth is shown for a 102 mm f/7 refractor and as a worst case for any scope.
@@ -19,6 +19,10 @@ The page lists its assumptions. It is a model, not an observation; the shell spl
 
 ## Files
 
-- `index.html`: the page (no build step)
-- `skydata.json`: precomputed sky grids (alt-az, every 30 min)
+- `index.html`: the dark-site page (no build step)
+- `sky4n.json`: precomputed sky grids for the four nights (alt-az, every 30 min)
+- `dirs_v2.json`: trail directions and today's-satellite trail rates for the example images
 - `pstar_table.json`: rejection breakdown thresholds from the Monte Carlo
+- `rubin/index.html`: the Rubin page
+- `rubin/rubindata.json`: Rubin sky grids (trails per visit, masked area, NEO losses; 1M and today's satellites)
+- `rubin/rubindirs.json`: trail directions for the Rubin example images

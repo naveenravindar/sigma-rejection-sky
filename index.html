@@ -244,6 +244,8 @@ const RED  = ['#6e1d1f','#a8292b','#dc3c3d','#eb6263','#f19a9a','#3a3d44'];     
 const BLUE = ['#3a3d44','#1b4f93','#1b64be','#338ced','#84b9f3','#cce3fd'];      // neutral -> strong
 const divRed = ramp(RED), divBlue = ramp(BLUE);
 const seqAmber = ramp(['#1d1a17','#4a2f12','#8a4a10','#d06f1a','#f39a3c','#fbd29a']);
+// sky / depth: pale gold (bright twilight sky, shallow limit) through purple and blue to near-black (dark, deep)
+const seqSky = ramp(['#fbe7a1','#f2b45c','#d97a4a','#a8506e','#6b3f86','#3b3a8a','#22306e','#141c44','#0a0e20']);
 // multi-hue, lightness-ordered (inferno-style) for trail counts: higher contrast than one hue
 const seqHeat  = ramp(['#1b0c41','#4a0c6b','#781c6d','#a52c60','#cf4446','#ed6925','#fb9b06','#f7d13d','#fcffa4']);
 const seqBlue  = ramp(['#141a24','#0e3d7e','#1757ac','#2370cd','#519ced','#b6d5f8']);
@@ -341,14 +343,18 @@ const MAPS = {
   mlim: { part: 'Part 2', tab: 'Limiting magnitude', title: 'Point-source limit, 3 h, 102 mm f/7', range: [17, 23],
     cap: 'SNR 5 limiting magnitude (V-equivalent). Twilight, airmass and extinction included.',
     scalar: (v) => { const m = state.sub === 'none' ? v.m0 : v.m1; return m === null ? FAIL : m; },
-    col: (x) => seqBlue(1 - (x-17)/6),          // deeper limit (higher mag) = darker
-    ticks: [[17,'17'],[18,'18'],[19,'19'],[20,'20'],[21,'21'],[22,'22'],[23,'23']],
+    // stepped bands where the data sits; deeper limit (higher mag) = darker
+    bands: [19, 20, 20.5, 21, 21.5, 22, 22.25, 22.5, 22.75], bandRamp: seqSky,
+    col: (x) => { const e = MAPS.mlim.bands; let k = 0; while (k < e.length && x >= e[k]) k++; return seqSky(k/e.length); },
+    ticks: [],
     special: [[FAIL,'Rejection fails at any sub length']],
     subs: [['sats','With 1M satellites'],['none','No satellites']] },
   sky: { part: 'Context', tab: 'Sky brightness', title: 'Sky brightness, Bortle 1 plus twilight', range: [15, 22.5],
     cap: 'mag/arcsec² (V-equivalent). Darker is better.',
-    scalar: (v) => v.sky, col: (x) => seqBlue(1 - (x-15)/7.5),   // darker sky (higher mag/arcsec²) = darker
-    ticks: [[16,'16'],[17,'17'],[18,'18'],[19,'19'],[20,'20'],[21,'21'],[22,'22']], special: [] },
+    // stepped bands where the data sits; darker sky (higher mag/arcsec²) = darker
+    scalar: (v) => v.sky, bands: [17, 18, 19, 20, 20.5, 21, 21.25, 21.5, 21.75], bandRamp: seqSky,
+    col: (x) => { const e = MAPS.sky.bands; let k = 0; while (k < e.length && x >= e[k]) k++; return seqSky(k/e.length); },
+    ticks: [], special: [] },
 };
 // all grid-cell values for the current night/frame (recomputed when the rig changes)
 let rigVersion = 0; const gridCache = new Map();
@@ -432,7 +438,7 @@ function drawCbar() {
     const nb = M.bands.length + 1, gap = 2;
     ctx.clearRect(0, 0, w, cv.height);
     for (let k = 0; k < nb; k++) {
-      ctx.fillStyle = `rgb(${seqHeat(k/(nb-1))})`;
+      ctx.fillStyle = `rgb(${(M.bandRamp || seqHeat)(k/(nb-1))})`;
       ctx.fillRect(Math.round(k*w/nb), 0, Math.round(w/nb) - gap, cv.height);
     }
     $('cticks').innerHTML = M.bands.map((e, k) => `<span style="left:${(k+1)/nb*100}%">${e >= 1000 ? '1000' : e}</span>`).join('');
@@ -494,7 +500,7 @@ function nightSeries() {
   state.frame = keep; return out;
 }
 function lineChart(svg, series, getY, yTicks, yr, refY, refLabel, title, fmt) {
-  const W = 440, H = 150, L = 62, Rr = 10, T = 24, B = 26, iw = W-L-Rr, ih = H-T-B, n = series.length;
+  const W = 440, H = 150, L = 62, Rr = 24, T = 24, B = 26, iw = W-L-Rr, ih = H-T-B, n = series.length;
   const xs = (i) => L + iw*i/Math.max(1, n-1), ys = (y) => T + ih*(1 - (y-yr[0])/(yr[1]-yr[0]));
   const clampY = (y) => Math.max(yr[0], Math.min(yr[1], y));
   let s = `<text class="ttl" x="${L}" y="13">${title}</text>`;
@@ -568,10 +574,6 @@ function renderSub(canvas, o) {
     const x = rng()*W, y = rng()*H;
     addG(x, y, tot, sp, 2);
     if (m < o.mWhite) addG(x, y, tot*0.04, 2.2, 7);
-    if (m < o.mWhite - 2) {
-      const len = Math.min(60, Math.round(5*Math.pow(10, -0.2*(m - o.mWhite + 2)))), yi = Math.floor(y), xi = Math.floor(x);
-      if (yi >= 0 && yi < H) for (let k = -len; k <= len; k++) { const X = xi + k; if (X >= 0 && X < W) img[yi*W+X] += tot*0.01*(1 - Math.abs(k)/(len+1)); }
-    }
   }
   const n = poissonR(rng, o.nTrails), sw = Math.max(0.55, o.trailW/2.355/o.scale), hm = (o.maskW || 0)/2/o.scale;
   const hist = o.hist || new Array(12).fill(1), cdf = []; let acc = 0; for (const h of hist) cdf.push(acc += h);

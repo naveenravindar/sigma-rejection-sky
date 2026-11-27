@@ -125,11 +125,11 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
 <div class="wrap">
   <div class="eyebrow">Rockwood, TX · 1,000,000 orbital data centers · 102 mm reference</div>
   <h1>When sigma rejection stops working</h1>
-  <p class="lede">Satellite trails arrive at a steady rate per unit of sky. Stacking more subs averages noise down but never lowers the share of each pixel's values that carry a trail. That share depends only on how long each sub is. Past a hit fraction of roughly 10 to 40 percent per pixel, depending on the algorithm and stack size, rejection leaks trails into the stack. These maps show where on the sky that happens through a night. All times are CST; add an hour for June's CDT.</p>
+  <p class="lede">Satellite trails arrive at a steady rate per unit of sky. Stacking more subs averages noise down but never lowers the share of each pixel's values that carry a trail. That share depends only on how long each sub is. Past a hit fraction of roughly 10 to 40 percent per pixel, depending on the algorithm and stack size, rejection leaks trails into the stack. These maps show where on the sky that happens through four nights a season apart. Times are local (CST in December, CDT otherwise).</p>
 
   <div class="controls" id="controls">
     <div class="ctl">
-      <span class="lbl">Night</span>
+      <span class="lbl">Night (2026)</span>
       <div class="seg" id="nightSeg" role="group" aria-label="Night"></div>
     </div>
     <div class="ctl">
@@ -140,7 +140,7 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
       </div>
     </div>
     <div class="ctl timectl">
-      <label for="tslider">Local time (CST)</label>
+      <label for="tslider">Local time</label>
       <div class="timerow">
         <button class="play" id="play" type="button">Play</button>
         <input type="range" id="tslider" min="0" max="1" value="0" step="1">
@@ -537,7 +537,7 @@ function rigText() {
 // ---------- UI wiring
 function buildUI() {
   $('nightSeg').innerHTML = D.nights.map((n, i) => `<button type="button" data-i="${i}" aria-pressed="${i === state.night}">${n.label}</button>`).join('');
-  $('nightSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.night = +b.dataset.i; state.frame = Math.min(state.frame, D.nights[state.night].frames.length-1); cache.clear(); syncNight(); redraw(true); };
+  $('nightSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.night = +b.dataset.i; state.frame = Math.max(0, D.nights[state.night].frames.findIndex(x => x.sun_alt <= -18)); cache.clear(); syncNight(); redraw(true); };
   $('tabs').innerHTML = Object.entries(MAPS).map(([k, m]) => `<button class="tab" type="button" data-k="${k}" aria-pressed="${k === state.map}"><span class="part">${m.part.toUpperCase()}</span><b>${m.tab}</b></button>`).join('');
   $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.map = b.dataset.k; const M = MAPS[state.map]; if (M.subs && !M.subs.some(s => s[0] === state.sub)) state.sub = M.subs[0][0]; redraw(); };
   $('algoSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.algo = b.dataset.a;
@@ -563,8 +563,9 @@ function tick() {
 }
 function redraw(timeChanged) {
   const M = MAPS[state.map], fr = D.nights[state.night].frames[state.frame];
-  $('clock').textContent = fr.time; $('sunalt').textContent = `sun ${fr.sun_alt.toFixed(1)}°` + (fr.sun_alt > -18 ? ' · twilight' : '');
-  $('mapTitle').textContent = M.title; $('mapSub').textContent = `${D.nights[state.night].label} · ${fr.time} CST`;
+  const tz = D.nights[state.night].tz || 'CST';
+  $('clock').textContent = fr.time; $('sunalt').textContent = `${tz} · sun ${fr.sun_alt.toFixed(1)}°` + (fr.sun_alt > -18 ? ' · twilight' : '');
+  $('mapTitle').textContent = M.title; $('mapSub').textContent = `${D.nights[state.night].label} 2026 · ${fr.time} ${tz}`;
   [...$('tabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.map));
   if (M.subs) { $('subSeg').hidden = false; $('subSeg').innerHTML = M.subs.map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === state.sub}">${l}</button>`).join(''); }
   else $('subSeg').hidden = true;

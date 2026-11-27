@@ -573,7 +573,8 @@ function redraw(timeChanged) {
   readout(state.hover ? values(state.hover.alt, state.hover.az) : values(state.pin.alt, state.pin.az));
 }
 
-Promise.all([fetch('skydata.json').then(r => r.json()), fetch('pstar_table.json').then(r => r.json())]).then(([d, p]) => {
+// data file is renamed whenever its content changes, so browsers never reuse a stale cached copy
+Promise.all([fetch('sky4n.json').then(r => r.json()), fetch('pstar_table.json').then(r => r.json())]).then(([d, p]) => {
   D = d; P = p;
   // open on the frame just after astronomical twilight on the first night
   const f = D.nights[0].frames.findIndex(x => x.sun_alt <= -18); state.frame = Math.max(0, f);

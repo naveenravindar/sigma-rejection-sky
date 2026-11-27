@@ -97,6 +97,7 @@ h3 { font-size: 19px; }
 .readout .hl { color: var(--fg); font-weight: 500; }
 .hint { font-size: 12px; color: var(--fg-2); margin-top: 8px; }
 .chart { width: 100%; height: auto; display: block; }
+.excanvas { width: 100%; height: auto; aspect-ratio: 3 / 2; display: block; margin-top: 10px; border-radius: 3px; background: #05070a; }
 .chart text { font-family: var(--font-mono); font-size: 10.5px; fill: var(--fg-2); }
 .chart .ttl { font-family: var(--font-body); font-size: 12px; fill: var(--fg); }
 
@@ -172,7 +173,16 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
       <div class="panel">
         <h3 style="margin-bottom:6px">At the pinned point</h3>
         <dl class="readout" id="readout"></dl>
-        <div class="hint">Hover the dome to read values. Click to pin a point; the charts below follow it.</div>
+        <div class="hint">Hover the dome to read values. Click to pin a point; the charts and example sub follow it.</div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-bottom:8px">Example sub at the pinned point</h3>
+        <div class="seg" id="exSeg" role="group" aria-label="Sub length">
+          <button type="button" data-x="5" aria-pressed="true">5-min sub</button>
+          <button type="button" data-x="clean" aria-pressed="false">Longest clean sub</button>
+        </div>
+        <canvas id="exCanvas" class="excanvas" width="600" height="400" aria-label="Simulated single sub with satellite trails"></canvas>
+        <div class="hint" id="exCap"></div>
       </div>
       <div class="panel">
         <svg class="chart" id="chartN" viewBox="0 0 440 150" role="img" aria-label="Critical constellation size through the night"></svg>
@@ -216,7 +226,7 @@ th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text
 (() => {
 const $ = (id) => document.getElementById(id);
 let D = null, P = null;
-const state = { night: 0, frame: 0, map: 'ncrit', sub: 'rig', algo: 'w', pin: { alt: 60, az: 180 }, hover: null, playing: false };
+const state = { night: 0, frame: 0, map: 'ncrit', sub: 'rig', algo: 'w', ex: '5', pin: { alt: 60, az: 180 }, hover: null, playing: false };
 const RIG = { aperture_mm: 102, focal_mm: 714, pix_um: 3.76, rn: 1.4, thru: 0.66, fwhm0: 2.5 };
 const ZP_PH = 3.0e6, K_EXT = 0.20, T_TOTAL = 10800, T_REF = 300;
 
@@ -534,17 +544,95 @@ function rigText() {
   $('rigDerived').textContent = `${s.toFixed(2)}″/px · dark-zenith sky ${skye.toFixed(2)} e⁻/px/s · read noise equals sky noise after ${(RIG.rn*RIG.rn/skye).toFixed(0)} s. The longest-clean-sub map was computed for the reference rig; it barely changes with the rig because these trails are resolved and far above the noise.`;
 }
 
+// ---------- example sub renderer (trail count, directions and brightness from the model; star field illustrative)
+function mulberry32(a) { return function() { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function gaussR(rng) { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng()); }
+function poissonR(rng, lam) { if (lam > 40) return Math.max(0, Math.round(lam + Math.sqrt(lam)*gaussR(rng))); const L = Math.exp(-lam); let k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return k-1; }
+function renderSub(canvas, o) {
+  const W = o.W, H = o.H; canvas.width = W; canvas.height = H;
+  const rng = mulberry32(o.seed), img = new Float32Array(W*H), mask = o.maskW ? new Uint8Array(W*H) : null;
+  const areaDeg = W*H*o.scale*o.scale/12960000, nStars = Math.round(o.starDensity*areaDeg*Math.pow(10, 0.33*(o.starMax-12)));
+  const sp = 0.7, sp2 = 2*sp*sp;
+  for (let i = 0; i < nStars; i++) {
+    const m = o.starMax + Math.log10(rng())/0.33, amp = 5*Math.pow(10, -0.4*(m - o.starM5))/(Math.PI*sp2);
+    const x = rng()*W, y = rng()*H, xi = Math.floor(x), yi = Math.floor(y);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const X = xi+dx, Y = yi+dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      img[Y*W+X] += amp*Math.exp(-((X+0.5-x)**2 + (Y+0.5-y)**2)/sp2);
+    }
+  }
+  const n = poissonR(rng, o.nTrails), sw = Math.max(0.55, o.trailW/2.355/o.scale), hm = (o.maskW || 0)/2/o.scale;
+  const hist = o.hist || new Array(12).fill(1), cdf = []; let acc = 0; for (const h of hist) cdf.push(acc += h);
+  if (acc === 0) { for (let k = 0; k < 12; k++) cdf[k] = k+1; acc = 12; }
+  const reach = Math.max(3*sw, hm) + 1;
+  for (let t = 0; t < n; t++) {
+    let r = rng()*acc, b = 0; while (b < 11 && r > cdf[b]) b++;
+    const pa = (b + rng())*15*Math.PI/180, dx = -Math.sin(pa), dy = -Math.cos(pa);   // north up, east left
+    const nx = -dy, ny = dx, off = (rng()-0.5)*(Math.abs(nx)*W + Math.abs(ny)*H);
+    const cx = W/2 + nx*off, cy = H/2 + ny*off, amp = o.trailAmp*Math.pow(10, -0.4*0.75*gaussR(rng));
+    const put = (X, Y) => { const d = Math.abs((X+0.5-cx)*nx + (Y+0.5-cy)*ny); if (d < 3*sw) img[Y*W+X] += amp*Math.exp(-d*d/(2*sw*sw)); if (mask && d < hm) mask[Y*W+X] = 1; };
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      const span = reach/Math.abs(dx);
+      for (let X = 0; X < W; X++) { const yc = cy + (X+0.5-cx)*dy/dx; for (let Y = Math.max(0, Math.floor(yc-span)); Y <= Math.min(H-1, Math.ceil(yc+span)); Y++) put(X, Y); }
+    } else {
+      const span = reach/Math.abs(dy);
+      for (let Y = 0; Y < H; Y++) { const xc = cx + (Y+0.5-cy)*dx/dy; for (let X = Math.max(0, Math.floor(xc-span)); X <= Math.min(W-1, Math.ceil(xc+span)); X++) put(X, Y); }
+    }
+  }
+  const ctx = canvas.getContext('2d'), out = ctx.createImageData(W, H), d = out.data, norm = Math.asinh(2000/3);
+  let inN = 0, inM = 0;
+  for (let p = 0; p < W*H; p++) {
+    const X = p % W, Y = (p / W) | 0, k = p*4;
+    if (o.inside && !o.inside(X, Y)) { d[k] = 5; d[k+1] = 7; d[k+2] = 10; d[k+3] = 255; continue; }
+    const v = Math.max(0, Math.min(1, Math.asinh(Math.max(0, img[p] + gaussR(rng) + 1.5)/3)/norm));
+    let R = 255*v, G = 255*v, B = Math.min(255, 255*v + 6);
+    inN++;
+    if (mask && mask[p]) { inM++; if (o.showMask) { R = R*0.55 + 235*0.45; G = G*0.55 + 70*0.45; B = B*0.55 + 70*0.45; } }
+    d[k] = R; d[k+1] = G; d[k+2] = B; d[k+3] = 255;
+  }
+  ctx.putImageData(out, 0, 0);
+  return { n, masked: inN ? inM/inN : 0 };
+}
+function histFrom(b64, nb, idx) {
+  const bin = atob(b64), h = []; for (let k = 0; k < nb; k++) h.push(bin.charCodeAt(idx*nb + k)); return h;
+}
+let DIRS = null, dirsLoading = false, exKey = '';
+function renderExample() {
+  if (!DIRS) {
+    if (!dirsLoading) { dirsLoading = true; fetch('dirs4n.json').then(r => r.json()).then(j => { DIRS = j; renderExample(); }).catch(() => { $('exCap').textContent = 'The trail directions did not load. Reload the page to try again.'; }); }
+    $('exCap').textContent = 'Loading trail directions…'; return;
+  }
+  const v = values(state.pin.alt, state.pin.az); if (!v) return;
+  const t = state.ex === 'clean' ? (v.tmax === 0 ? 1 : Math.min(v.tmax, 300)) : 300;
+  const key = [state.night, state.frame, state.algo, state.ex, state.pin.alt.toFixed(1), state.pin.az.toFixed(1)].join('|');
+  if (key === exKey) return; exKey = key;
+  const ia = Math.max(0, Math.min(DIRS.alt.length-1, Math.round((v.alt - DIRS.alt[0])/(DIRS.alt[1]-DIRS.alt[0]))));
+  const iz = Math.round(v.az/(DIRS.az[1]-DIRS.az[0])) % DIRS.az.length;
+  const hist = histFrom(DIRS.nights[state.night].frames[state.frame].d1, DIRS.nbins, ia*DIRS.az.length + iz);
+  const ratio = Math.pow(10, -0.4*(v.sky - 21.9)), X = airmass(v.alt), expN = v.trails*t/300;
+  const res = renderSub($('exCanvas'), { W: 600, H: 400, scale: 1.89*3600/600, nTrails: expN, hist,
+    trailAmp: 166*Math.sqrt(300/t)/Math.sqrt(ratio), trailW: 14, maskW: 0,
+    starM5: 19.9 + 1.25*Math.log10(t/300) - 1.25*Math.log10(ratio) - 0.2*(X-1), starMax: 19, starDensity: 30,
+    seed: Math.round(state.pin.alt*1000 + state.pin.az*7919 + state.frame*104729 + state.night*1299709) });
+  let note = '';
+  if (state.ex === 'clean') note = v.tmax === 0 ? ' Rejection fails even at 1 s here; showing a 1 s sub.' : v.tmax >= 300 ? ' 5-min subs already reject cleanly here.' : '';
+  if (v.trails < 0.01) note += ' The satellites are in Earth\'s shadow here.';
+  $('exCap').textContent = `${res.n} trails in this ${fmtT(t)} sub (model expects ${expN < 10 ? expN.toFixed(1) : Math.round(expN)}). 1.89° × 1.26° field, north up, east left. Trail count, directions and brightness come from the model; the star field is illustrative.${note}`;
+}
+
 // ---------- UI wiring
 function buildUI() {
   $('nightSeg').innerHTML = D.nights.map((n, i) => `<button type="button" data-i="${i}" aria-pressed="${i === state.night}">${n.label}</button>`).join('');
   $('nightSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.night = +b.dataset.i; state.frame = Math.max(0, D.nights[state.night].frames.findIndex(x => x.sun_alt <= -18)); cache.clear(); syncNight(); redraw(true); };
   $('tabs').innerHTML = Object.entries(MAPS).map(([k, m]) => `<button class="tab" type="button" data-k="${k}" aria-pressed="${k === state.map}"><span class="part">${m.part.toUpperCase()}</span><b>${m.tab}</b></button>`).join('');
   $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.map = b.dataset.k; const M = MAPS[state.map]; if (M.subs && !M.subs.some(s => s[0] === state.sub)) state.sub = M.subs[0][0]; redraw(); };
+  $('exSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.ex = b.dataset.x;
+    [...$('exSeg').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.x === state.ex)); renderExample(); };
   $('algoSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.algo = b.dataset.a;
     [...$('algoSeg').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.a === state.algo)); redraw(true); };
   $('subSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.sub = b.dataset.s; redraw(); };
   $('tslider').oninput = (e) => { state.frame = +e.target.value; redraw(true); };
-  $('play').onclick = () => { state.playing = !state.playing; $('play').textContent = state.playing ? 'Pause' : 'Play'; if (state.playing) tick(); };
+  $('play').onclick = () => { state.playing = !state.playing; $('play').textContent = state.playing ? 'Pause' : 'Play'; if (state.playing) tick(); else renderExample(); };
   const pos = (e) => { const r = dome.getBoundingClientRect(); return px2altaz((e.clientX - r.left)/r.width*DS, (e.clientY - r.top)/r.height*DS); };
   dome.addEventListener('mousemove', (e) => { const aa = pos(e); state.hover = aa; readout(aa ? values(aa.alt, aa.az) : values(state.pin.alt, state.pin.az)); });
   dome.addEventListener('mouseleave', () => { state.hover = null; readout(values(state.pin.alt, state.pin.az)); });
@@ -571,6 +659,7 @@ function redraw(timeChanged) {
   else $('subSeg').hidden = true;
   drawDome(); drawCbar(); frameStats(); drawCharts();
   readout(state.hover ? values(state.hover.alt, state.hover.az) : values(state.pin.alt, state.pin.az));
+  if (!state.playing) renderExample();
 }
 
 // data file is renamed whenever its content changes, so browsers never reuse a stale cached copy

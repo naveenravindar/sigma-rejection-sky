@@ -287,7 +287,7 @@ const MAPS = {
     scalar: (v) => { const x = sel(v, state.sub === 'link' ? 'link' : 'pair'); return x < 1e-6 ? NONE : x; }, none: 'Under 0.0001%',
     subs: [['link', 'Three-night discovery link'], ['pair', 'Nightly pair']] },
   sky: { part: 'Context', tab: 'Sky brightness', title: 'Sky brightness in r, dark site plus twilight',
-    cap: 'mag/arcsec². Darker is better.', range: [16, 21.5], ramp: seqBlue, scalar: (v) => v.sky,
+    cap: 'mag/arcsec². Darker is better.', range: [16, 21.5], ramp: (t) => seqBlue(1 - t), scalar: (v) => v.sky,   // darker sky = darker
     ticks: [16, 17, 18, 19, 20, 21] },
 };
 function colorOf(M, x) {

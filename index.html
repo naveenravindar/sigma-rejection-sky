@@ -688,8 +688,9 @@ function syncNight() {
 }
 function tick() {
   if (!state.playing) return;
+  const t0 = performance.now();
   state.frame = (state.frame + 1) % D.nights[state.night].frames.length; $('tslider').value = state.frame; redraw(true);
-  setTimeout(tick, 650);
+  setTimeout(tick, Math.max(650, performance.now() - t0 + 250));   // wait for the example images to finish drawing
 }
 function redraw(timeChanged) {
   const M = MAPS[state.map], fr = D.nights[state.night].frames[state.frame];
@@ -701,7 +702,7 @@ function redraw(timeChanged) {
   else $('subSeg').hidden = true;
   drawDome(); drawCbar(); frameStats(); drawCharts();
   readout(state.hover ? values(state.hover.alt, state.hover.az) : values(state.pin.alt, state.pin.az));
-  if (!state.playing) renderExample();
+  renderExample();
 }
 
 // data file is renamed whenever its content changes, so browsers never reuse a stale cached copy

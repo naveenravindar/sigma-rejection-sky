@@ -567,7 +567,7 @@ function redraw() {
   if (M.subs) { $('subSeg').hidden = false; $('subSeg').innerHTML = M.subs.map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === state.sub}">${l}</button>`).join(''); } else $('subSeg').hidden = true;
   drawDome(); drawCbar(); frameStats(); drawCharts();
   readout(state.hover ? values(state.hover.alt, state.hover.az) : values(state.pin.alt, state.pin.az));
-  if (!state.playing) renderExample();
+  renderExample();
 }
 function syncNight() { const n = D.nights[state.night]; $('tslider').max = n.frames.length-1; $('tslider').value = state.frame; [...$('nightSeg').children].forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === state.night)); }
 function firstDark(i) { const f = D.nights[i].frames.findIndex(x => x.sun_alt <= -18); return Math.max(0, f); }
@@ -590,7 +590,12 @@ function buildUI() {
   new ResizeObserver(() => { sizeDome(); drawDome(); }).observe(dome);
   syncNight();
 }
-function tick() { if (!state.playing) return; state.frame = (state.frame + 1) % D.nights[state.night].frames.length; $('tslider').value = state.frame; redraw(); setTimeout(tick, 650); }
+function tick() {
+  if (!state.playing) return;
+  const t0 = performance.now();
+  state.frame = (state.frame + 1) % D.nights[state.night].frames.length; $('tslider').value = state.frame; redraw();
+  setTimeout(tick, Math.max(650, performance.now() - t0 + 250));   // wait for the example images to finish drawing
+}
 
 fetch('rubindata.json').then(r => r.json()).then(d => {
   // open on the worst-case night for Rubin (June solstice: twilight lines up with the dawn-dusk orbit planes)
